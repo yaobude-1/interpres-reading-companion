@@ -99,6 +99,15 @@ class PanelSuggestMixin:
             return
         if self._suggest_rows:
             self._hide_suggestions()
+        self._blur_dict_input()
+
+    def _blur_dict_input(self) -> None:
+        """点别处 / 切页签时让搜索框失焦，避免光标一直闪。"""
+        try:
+            if self.win.focus_get() is self.dict_input:
+                self.win.focus_set()
+        except tk.TclError:  # 控件可能已销毁，刻意忽略
+            pass
 
     def _reshow_suggestions(self) -> None:
         """不用重新输入：点输入框 / 按 ↓ 就能把建议重新唤出来。"""

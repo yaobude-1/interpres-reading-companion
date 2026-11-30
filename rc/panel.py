@@ -651,8 +651,10 @@ class MainPanel(
 
     def _show_tab(self, name: str) -> None:
         self.current_tab = name
-        if name != "dict" and getattr(self, "_dict_web_host", None) is not None:
-            self._dict_web_host.hide()
+        if name != "dict":
+            if getattr(self, "_dict_web_host", None) is not None:
+                self._dict_web_host.hide()
+            self._blur_dict_input()
         try:
             self._hide_suggestions()
         except tk.TclError:  # 控件可能已销毁，刻意忽略

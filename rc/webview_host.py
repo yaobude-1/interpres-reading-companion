@@ -68,6 +68,7 @@ class WebViewHost:
         lib_dir: Path | str = WEBVIEW2_DIR,
         user_data: Path | str | None = None,
         on_lookup=None,
+        on_focus=None,
     ) -> None:
         self.frame = frame
         self.lib_dir = Path(lib_dir)
@@ -78,6 +79,7 @@ class WebViewHost:
             / f"interpres-webview2-{os.getpid()}-{uuid.uuid4().hex[:8]}"
         )
         self.on_lookup = on_lookup
+        self.on_focus = on_focus
         self.error = ""
         self._panel = None
         self._webview = None
@@ -231,6 +233,11 @@ class WebViewHost:
             webview = WebView2()
             webview.Dock = DockStyle.Fill
             panel.Controls.Add(webview)
+            if self.on_focus is not None:
+                try:
+                    webview.GotFocus += self._on_webview_focus
+                except Exception as exc:  # noqa: BLE001
+                    log.debug("绑定 WebView2 焦点事件失败: %s", exc)
         except Exception as exc:  # noqa: BLE001
             return self._fail(f"创建 WebView2 控件失败：{exc}")
 
@@ -367,6 +374,15 @@ class WebViewHost:
                 log.warning("WebView2 script failure 回调失败: %s", exc)
 
     # ------------------------------------------------------------------- loop
+    def _on_webview_focus(self, _sender=None, _args=None) -> None:
+        """WebView2 获得焦点（用户点了原版词条）：通知 Tk 让搜索框失焦。"""
+        if self.on_focus is None:
+            return
+        try:
+            self.frame.after(0, self.on_focus)
+        except Exception as exc:  # noqa: BLE001
+            log.debug("WebView2 焦点回调失败: %s", exc)
+
     def _on_frame_destroy(self, event) -> None:
         if event.widget is not self.frame:
             return

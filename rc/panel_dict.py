@@ -576,7 +576,11 @@ class PanelDictMixin:
             frame = tk.Frame(self.dict_result, bg=BG, height=height)
             frame.pack_propagate(False)
             self._dict_web_frame = frame
-            self._dict_web_host = WebViewHost(frame, on_lookup=self._dict_lookup_word)
+            self._dict_web_host = WebViewHost(
+                frame,
+                on_lookup=self._dict_lookup_word,
+                on_focus=self._blur_dict_input,
+            )
             return frame
         except Exception as exc:  # noqa: BLE001 - WebView 不可用时回退精简
             log.debug("创建 WebView 容器失败: %s", exc)
