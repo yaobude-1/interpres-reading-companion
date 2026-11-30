@@ -53,6 +53,7 @@ class MDX:
         self.path = Path(path)
         self._fh = self.path.open("rb")
         self._lock = threading.RLock()
+        self._closed = False
         self.attrs = self._read_header()
         declared = (self.attrs.get("Encoding") or "").strip().upper()
         if declared:
@@ -275,6 +276,8 @@ class MDX:
             return self._read_record_locked(offset)
 
     def _read_record_locked(self, offset: int) -> bytes:
+        if self._closed:
+            raise MDXError("词典已关闭")
         if not self._record_blocks or offset < 0 or offset >= self._record_total:
             raise MDXError("记录偏移越界")
         index = 0
@@ -403,14 +406,18 @@ class MDX:
         return None
 
     def close(self) -> None:
-        if self._index is not None:
-            self._index.close()
-            self._index = None
-        self._cache.clear()
-        try:
-            self._fh.close()
-        except OSError as exc:  # noqa: BLE001 - 关闭失败不影响已读数据
-            log.debug("关闭词典文件失败: %s", exc)
+        with self._lock:
+            if self._closed:
+                return
+            self._closed = True
+            if self._index is not None:
+                self._index.close()
+                self._index = None
+            self._cache.clear()
+            try:
+                self._fh.close()
+            except OSError as exc:  # noqa: BLE001 - 关闭失败不影响已读数据
+                log.debug("关闭词典文件失败: %s", exc)
 
 
 class MDD(MDX):

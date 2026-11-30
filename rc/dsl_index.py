@@ -75,6 +75,7 @@ class DslIndex:
         self.path = path
         self._conn = conn
         self._lock = threading.RLock()
+        self._closed = False
         self.entry_count = int(self._meta("entries") or 0)
         try:
             self.attrs = json.loads(self._meta("attrs") or "{}")
@@ -190,6 +191,8 @@ class DslIndex:
 
     def find_folded(self, folded: str) -> str | None:
         with self._lock:
+            if self._closed:
+                return None
             row = self._conn.execute(
                 "SELECT body FROM words WHERE folded = ? ORDER BY record LIMIT 1",
                 (folded,),
@@ -205,6 +208,8 @@ class DslIndex:
         if not prefix or limit <= 0:
             return []
         with self._lock:
+            if self._closed:
+                return []
             rows = self._conn.execute(
                 "SELECT key FROM words WHERE folded >= ? AND folded < ? "
                 "ORDER BY folded, record LIMIT ?",
@@ -227,10 +232,14 @@ class DslIndex:
             conn.close()
 
     def close(self) -> None:
-        try:
-            self._conn.close()
-        except sqlite3.Error as exc:
-            log.debug("关闭 DSL 索引失败: %s", exc)
+        with self._lock:
+            if self._closed:
+                return
+            self._closed = True
+            try:
+                self._conn.close()
+            except sqlite3.Error as exc:
+                log.debug("关闭 DSL 索引失败: %s", exc)
 
 
 class KeyView:

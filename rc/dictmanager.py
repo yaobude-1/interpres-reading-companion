@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import threading
 import time
+from contextlib import contextmanager
 from copy import deepcopy
 from pathlib import Path
 
@@ -25,6 +26,7 @@ class DictionaryManager:
         self._raw_cache: dict[tuple[str, str], dict] = {}
         self._last_used: dict[str, float] = {}
         self._clock = time.time
+        self._active = 0
 
     # ------------------------------------------------------------------ 加载
     def _items(
@@ -131,6 +133,10 @@ class DictionaryManager:
 
     def reload(self) -> None:
         with self._lock:
+            if self._active:
+                # 有查询在跑时不能关闭词典，等下次空闲再重建
+                log.debug("查词进行中，跳过词典重载")
+                return
             for dictionary in self._dicts.values():
                 if dictionary:
                     try:
@@ -148,6 +154,9 @@ class DictionaryManager:
         cutoff = self._clock() - max(30.0, float(seconds))
         closed = 0
         with self._lock:
+            if self._active:
+                # 有查询在跑时不要关闭词典：关闭会等索引锁，反而卡住主线程
+                return 0
             for item_id, dictionary in list(self._dicts.items()):
                 if dictionary is None:
                     continue
@@ -170,6 +179,17 @@ class DictionaryManager:
                 closed += 1
         return closed
 
+    @contextmanager
+    def _busy(self):
+        """标记有查询在使用词典，空闲释放/重载会避让。"""
+        with self._lock:
+            self._active += 1
+        try:
+            yield
+        finally:
+            with self._lock:
+                self._active = max(0, self._active - 1)
+
     # ------------------------------------------------------------------ 查询
     def lookup(self, lang: str, word: str) -> dict | None:
         key_text = (word or "").strip()
@@ -178,12 +198,14 @@ class DictionaryManager:
         dictionary = self.dictionary(lang)
         if dictionary is None:
             return None
-        entry = self._try_lookup(dictionary, key_text)
-        return self._to_dict(entry, dictionary) if entry is not None else None
+        with self._busy():
+            entry = self._try_lookup(dictionary, key_text)
+            return self._to_dict(entry, dictionary) if entry is not None else None
 
     def lookup_with(self, dictionary: Dictionary, word: str) -> dict | None:
-        entry = self._try_lookup(dictionary, word)
-        return self._to_dict(entry, dictionary) if entry is not None else None
+        with self._busy():
+            entry = self._try_lookup(dictionary, word)
+            return self._to_dict(entry, dictionary) if entry is not None else None
 
     def lookup_full(self, lang: str, word: str) -> dict | None:
         """兼容旧代码：查第一本可见词典。"""
@@ -199,6 +221,10 @@ class DictionaryManager:
         return self.lookup_full_with(dictionary, word)
 
     def lookup_full_with(self, dictionary: Dictionary, word: str) -> dict | None:
+        with self._busy():
+            return self._lookup_full_with(dictionary, word)
+
+    def _lookup_full_with(self, dictionary: Dictionary, word: str) -> dict | None:
         """查词模式用：返回完整词条（多个义项 + 例句 + 音标 + 音频键）。"""
         cache_key = (
             str(getattr(dictionary, "dict_id", "") or id(dictionary)),
@@ -251,6 +277,10 @@ class DictionaryManager:
         return candidates
 
     def _raw_entry_with(self, dictionary: Dictionary, word: str) -> dict | None:
+        with self._busy():
+            return self._raw_entry_with_impl(dictionary, word)
+
+    def _raw_entry_with_impl(self, dictionary: Dictionary, word: str) -> dict | None:
         dict_id = str(getattr(dictionary, "dict_id", "") or id(dictionary))
         cache_key = (dict_id, (word or "").lower())
         with self._lock:

@@ -52,6 +52,7 @@ class MdxIndex:
         self.path = path
         self._conn = conn
         self._lock = threading.RLock()
+        self._closed = False
         self.entry_count = int(self._meta("entries") or 0)
         self._offsets = self._load_offsets()
 
@@ -207,6 +208,8 @@ class MdxIndex:
 
     def find_exact(self, key: str) -> int | None:
         with self._lock:
+            if self._closed:
+                return None
             row = self._conn.execute(
                 "SELECT offset FROM words WHERE key = ? ORDER BY id LIMIT 1", (key,)
             ).fetchone()
@@ -219,6 +222,8 @@ class MdxIndex:
 
     def find_folded(self, folded: str) -> int | None:
         with self._lock:
+            if self._closed:
+                return None
             row = self._conn.execute(
                 "SELECT offset FROM words WHERE folded = ? ORDER BY id LIMIT 1",
                 (folded,),
@@ -235,6 +240,8 @@ class MdxIndex:
             return []
         upper = prefix + "\U0010ffff"
         with self._lock:
+            if self._closed:
+                return []
             rows = self._conn.execute(
                 "SELECT key FROM words WHERE folded >= ? AND folded < ? "
                 "ORDER BY folded, id LIMIT ?",
@@ -260,10 +267,14 @@ class MdxIndex:
             conn.close()
 
     def close(self) -> None:
-        try:
-            self._conn.close()
-        except sqlite3.Error as exc:
-            log.debug("关闭 MDX 索引失败: %s", exc)
+        with self._lock:
+            if self._closed:
+                return
+            self._closed = True
+            try:
+                self._conn.close()
+            except sqlite3.Error as exc:
+                log.debug("关闭 MDX 索引失败: %s", exc)
 
 
 class KeyView:

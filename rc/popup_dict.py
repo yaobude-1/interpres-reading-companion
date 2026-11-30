@@ -24,6 +24,8 @@ from .theme import (
 
 log = logging.getLogger("rc")
 
+_POPUP_SENSE_LIMIT = 50
+
 
 class DictViewMixin:
     def _dict_action(self, parent, text: str, command) -> tk.Label:
@@ -208,9 +210,8 @@ class DictViewMixin:
         self._dict_meaning = tk.Frame(container, bg=BG)
         self._dict_meaning.pack(fill="x")
         self._dict_conj = tk.Frame(container, bg=BG)
-        self._render_dict_senses(self._dict_meaning, entry)
-        if morph:
-            self._render_morph_tables(self._dict_conj, morph)
+        # 义项控件按需构建：默认「原版」视图下不建这几百个 Tk 控件。
+        self._dict_simple_built = False
 
         actions = tk.Frame(simple, bg=BG)
         actions.pack(fill="x", pady=(10, 4))
@@ -269,6 +270,7 @@ class DictViewMixin:
                 simple.pack(fill="x")
             except tk.TclError:
                 pass
+            self._build_dict_simple_content()
         self._restore_outer_scrollbar()
         self._update_dict_view_buttons()
         try:
@@ -276,6 +278,18 @@ class DictViewMixin:
             self._place()
         except tk.TclError:
             pass
+
+    def _build_dict_simple_content(self) -> None:
+        """首次切到「精简」时才构建义项控件（大词条会有数百个 Tk 控件）。"""
+        if getattr(self, "_dict_simple_built", False):
+            return
+        self._dict_simple_built = True
+        self._dict_sense_limit = _POPUP_SENSE_LIMIT
+        entry = getattr(self, "_dict", None) or {}
+        self._render_dict_senses(self._dict_meaning, entry)
+        morph = entry.get("morph") or {}
+        if morph:
+            self._render_morph_tables(self._dict_conj, morph)
 
     def _show_inline_original(self) -> None:
         entry = self._dict or {}
@@ -547,7 +561,9 @@ class DictViewMixin:
                 self._label(
                     hint_row, " 查到", fg=DIM, font=(FONT_FAMILY, 8)
                 ).pack(side="left")
-        senses = entry.get("senses") or []
+        all_senses = entry.get("senses") or []
+        limit = max(1, int(getattr(self, "_dict_sense_limit", _POPUP_SENSE_LIMIT)))
+        senses = all_senses[:limit]
         groups: dict[str, list[dict]] = {}
         order: list[str] = []
         for sense in senses:
@@ -598,10 +614,25 @@ class DictViewMixin:
                         parent, example_cn, fg=DIM, font=(FONT_FAMILY, 9),
                         wraplength=self.width - 80,
                     ).pack(fill="x", padx=(26, 0), pady=(0, 2))
+        if len(all_senses) > len(senses):
+            more = self._label(
+                parent,
+                f"…还有 {len(all_senses) - len(senses)} 条义项，点击显示全部",
+                fg=ACCENT, font=(FONT_FAMILY, 9),
+            )
+            more.pack(fill="x", pady=(4, 0))
+            more.configure(cursor="hand2")
+            more.bind("<Button-1>", lambda _e: self._dict_expand_senses(parent, entry))
         if not (entry.get("senses") or []):
             self._label(
                 parent, "（词典里这个词没有释义）", fg=MUTED, font=(FONT_FAMILY, 9)
             ).pack(fill="x", pady=(0, 6))
+
+    def _dict_expand_senses(self, parent, entry: dict) -> None:
+        self._dict_sense_limit = 10**9
+        for child in list(parent.winfo_children()):
+            child.destroy()
+        self._render_dict_senses(parent, entry)
 
     def _render_morph_tables(self, parent, morph: dict) -> None:
         target = (morph.get("form") or "").lower()

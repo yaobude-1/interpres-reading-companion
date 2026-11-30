@@ -25,6 +25,7 @@ from .theme import (
 )
 
 GOLD = "#e0af68"
+_PANEL_SENSE_LIMIT = 50
 log = logging.getLogger("rc")
 
 
@@ -467,9 +468,8 @@ class PanelDictMixin:
         self._panel_meaning = tk.Frame(container, bg=BG)
         self._panel_meaning.pack(fill="x")
         self._panel_conj = tk.Frame(container, bg=BG)
-        self._panel_render_senses(self._panel_meaning, entry, word)
-        if morph:
-            self._panel_render_tables(self._panel_conj, morph)
+        # 释义控件按需构建：默认「原版」视图下不建这几百个 Tk 控件。
+        self._dict_simple_built = False
         self._apply_dict_view_mode()
 
 
@@ -542,7 +542,21 @@ class PanelDictMixin:
                 simple.pack(fill="x")
             except tk.TclError:
                 pass
+            self._build_dict_simple_content()
         self._update_dict_view_buttons()
+
+    def _build_dict_simple_content(self) -> None:
+        """首次切到「精简」时才构建义项控件（大词条会有数百个 Tk 控件）。"""
+        if getattr(self, "_dict_simple_built", False):
+            return
+        self._dict_simple_built = True
+        self._panel_sense_limit = _PANEL_SENSE_LIMIT
+        entry = getattr(self, "_dict_view_entry", None) or {}
+        word = getattr(self, "_dict_view_query", "") or ""
+        self._panel_render_senses(self._panel_meaning, entry, word)
+        morph = entry.get("morph") or {}
+        if morph:
+            self._panel_render_tables(self._panel_conj, morph)
 
     def _ensure_dict_web_frame(self):
         frame = getattr(self, "_dict_web_frame", None)
@@ -822,7 +836,9 @@ class PanelDictMixin:
                 )
                 link.pack(side="left")
                 link.bind("<Button-1>", lambda _e, w=cand: self._dict_lookup_word(w))
-        senses = entry.get("senses") or []
+        all_senses = entry.get("senses") or []
+        limit = max(1, int(getattr(self, "_panel_sense_limit", _PANEL_SENSE_LIMIT)))
+        senses = all_senses[:limit]
         groups: dict[str, list[dict]] = {}
         order: list[str] = []
         for sense in senses:
@@ -861,6 +877,23 @@ class PanelDictMixin:
                             parent, text=value, bg=BG, fg=color, font=(FONT_FAMILY, 9),
                             justify="left", anchor="w", wraplength=520,
                         ).pack(fill="x", padx=(30, 0))
+        if len(all_senses) > len(senses):
+            more = tk.Label(
+                parent,
+                text=f"…还有 {len(all_senses) - len(senses)} 条义项，点击显示全部",
+                bg=BG, fg=ACCENT, font=(FONT_FAMILY, 9), anchor="w", cursor="hand2",
+            )
+            more.pack(fill="x", pady=(6, 0))
+            more.bind(
+                "<Button-1>",
+                lambda _e: self._expand_panel_senses(parent, entry, word),
+            )
+
+    def _expand_panel_senses(self, parent, entry: dict, word: str) -> None:
+        self._panel_sense_limit = 10**9
+        for child in list(parent.winfo_children()):
+            child.destroy()
+        self._panel_render_senses(parent, entry, word)
 
     def _panel_render_tables(self, parent, morph: dict) -> None:
         target = (morph.get("form") or "").lower()
