@@ -304,7 +304,7 @@ class MainPanel(
         for seq in ("<Down>", "<Up>", "<Return>", "<Escape>"):
             self.dict_input.bind(seq, self._on_suggest_key)
         self.dict_input.bind("<FocusOut>", lambda _e: self.win.after(150, self._hide_suggestions))
-        self.dict_input.bind("<Button-1>", lambda _e: self.win.after(20, self._reshow_suggestions))
+        self.dict_input.bind("<Button-1>", self._on_dict_input_click)
 
         self.dict_result = tk.Frame(self.dict_frame, bg=BG)
         self.dict_result.pack(fill="x", pady=(8, 0))

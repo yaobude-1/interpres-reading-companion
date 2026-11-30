@@ -57,6 +57,15 @@ def main() -> int:
         str(app.root.focus_get()),
     )
 
+    print("\n[点回搜索框]")
+    panel.dict_input.event_generate("<Button-1>", x=6, y=6)
+    app.root.update()
+    check(
+        "点回后重新获得焦点",
+        app.root.focus_get() is panel.dict_input,
+        str(app.root.focus_get()),
+    )
+
     print("\n[切换页签]")
     panel.dict_input.focus_force()
     app.root.update()

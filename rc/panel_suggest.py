@@ -109,6 +109,17 @@ class PanelSuggestMixin:
         except tk.TclError:  # 控件可能已销毁，刻意忽略
             pass
 
+    def _on_dict_input_click(self, _event=None) -> None:
+        """点回搜索框：强制拿回键盘焦点（先失焦再点回来时普通 focus 可能不生效）。"""
+        try:
+            self.dict_input.focus_force()
+        except tk.TclError:  # 控件可能已销毁，刻意忽略
+            pass
+        try:
+            self.win.after(20, self._reshow_suggestions)
+        except tk.TclError:  # 控件可能已销毁，刻意忽略
+            pass
+
     def _reshow_suggestions(self) -> None:
         """不用重新输入：点输入框 / 按 ↓ 就能把建议重新唤出来。"""
         if not self._suggest_rows and self.dict_input.get().strip():
