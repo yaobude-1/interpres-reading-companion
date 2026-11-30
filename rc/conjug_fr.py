@@ -169,6 +169,69 @@ IRREGULAR: dict[str, dict] = {
         "imparfait": ["écrivais", "écrivais", "écrivait", "écrivions", "écriviez", "écrivaient"],
         "part_present": "écrivant",
     },
+    "décrire": {
+        "present": ["décris", "décris", "décrit", "décrivons", "décrivez", "décrivent"],
+        "participle": "décrit",
+        "aux": "avoir",
+        "futur": "décrir",
+        "subj": ["décrive", "décrives", "décrive", "décrivions", "décriviez", "décrivent"],
+        "imparfait": ["décrivais", "décrivais", "décrivait", "décrivions", "décriviez", "décrivaient"],
+        "part_present": "décrivant",
+    },
+    "conduire": {
+        "present": ["conduis", "conduis", "conduit", "conduisons", "conduisez", "conduisent"],
+        "participle": "conduit",
+        "aux": "avoir",
+        "futur": "conduir",
+        "subj": ["conduise", "conduises", "conduise", "conduisions", "conduisiez", "conduisent"],
+        "imparfait": ["conduisais", "conduisais", "conduisait", "conduisions", "conduisiez", "conduisaient"],
+        "part_present": "conduisant",
+    },
+    "produire": {
+        "present": ["produis", "produis", "produit", "produisons", "produisez", "produisent"],
+        "participle": "produit",
+        "aux": "avoir",
+        "futur": "produir",
+        "subj": ["produise", "produises", "produise", "produisions", "produisiez", "produisent"],
+        "imparfait": ["produisais", "produisais", "produisait", "produisions", "produisiez", "produisaient"],
+        "part_present": "produisant",
+    },
+    "construire": {
+        "present": ["construis", "construis", "construit", "construisons", "construisez", "construisent"],
+        "participle": "construit",
+        "aux": "avoir",
+        "futur": "construir",
+        "subj": ["construise", "construises", "construise", "construisions", "construisiez", "construisent"],
+        "imparfait": ["construisais", "construisais", "construisait", "construisions", "construisiez", "construisaient"],
+        "part_present": "construisant",
+    },
+    "détruire": {
+        "present": ["détruis", "détruis", "détruit", "détruisons", "détruisez", "détruisent"],
+        "participle": "détruit",
+        "aux": "avoir",
+        "futur": "détruir",
+        "subj": ["détruise", "détruises", "détruise", "détruisions", "détruisiez", "détruisent"],
+        "imparfait": ["détruisais", "détruisais", "détruisait", "détruisions", "détruisiez", "détruisaient"],
+        "part_present": "détruisant",
+    },
+    "réduire": {
+        "present": ["réduis", "réduis", "réduit", "réduisons", "réduisez", "réduisent"],
+        "participle": "réduit",
+        "aux": "avoir",
+        "futur": "réduir",
+        "subj": ["réduise", "réduises", "réduise", "réduisions", "réduisiez", "réduisent"],
+        "imparfait": ["réduisais", "réduisais", "réduisait", "réduisions", "réduisiez", "réduisaient"],
+        "part_present": "réduisant",
+    },
+    "introduire": {
+        "present": ["introduis", "introduis", "introduit", "introduisons", "introduisez", "introduisent"],
+        "participle": "introduit",
+        "aux": "avoir",
+        "futur": "introduir",
+        "subj": ["introduise", "introduises", "introduise", "introduisions", "introduisiez", "introduisent"],
+        "imparfait": ["introduisais", "introduisais", "introduisait", "introduisions", "introduisiez", "introduisaient"],
+        "part_present": "introduisant",
+    },
     "boire": {
         "present": ["bois", "bois", "boit", "buvons", "buvez", "boivent"],
         "participle": "bu",
@@ -371,6 +434,22 @@ def irregular_index() -> dict:
     return index
 
 
+_IRREGULAR_NORM_INDEX: dict | None = None
+
+
+def irregular_norm_index() -> dict:
+    """重音归一后的不规则变形反查表：decrit -> (décrire, ...)。"""
+    global _IRREGULAR_NORM_INDEX
+    if _IRREGULAR_NORM_INDEX is not None:
+        return _IRREGULAR_NORM_INDEX
+    from .fuzzy import normalize
+
+    _IRREGULAR_NORM_INDEX = {
+        normalize(form): value for form, value in irregular_index().items()
+    }
+    return _IRREGULAR_NORM_INDEX
+
+
 # 简单过去时：不规则动词的词干与类型（u = -us/-ut，i = -is/-it）
 PASSE_SIMPLE = {
     "être": ("f", "us"),
@@ -383,6 +462,13 @@ PASSE_SIMPLE = {
     "dire": ("d", "is"),
     "lire": ("l", "us"),
     "écrire": ("écriv", "is"),
+    "décrire": ("décriv", "is"),
+    "conduire": ("conduis", "is"),
+    "produire": ("produis", "is"),
+    "construire": ("construis", "is"),
+    "détruire": ("détruis", "is"),
+    "réduire": ("réduis", "is"),
+    "introduire": ("introduis", "is"),
     "boire": ("b", "us"),
     "croire": ("cr", "us"),
     "connaître": ("conn", "us"),
@@ -572,11 +658,13 @@ def table(infinitive: str) -> list[dict]:
 def analyse(word: str, lookup) -> tuple[str, str] | None:
     """反查一个变形：返回 (原形, 语法说明)。
 
-    lookup(form) 用于确认该原形是否真的存在于词典里。
+    lookup(form) 返回词典里真正命中的原形词头（重音归一后），没有则 None。
     """
     from . import lemma
+    from .fuzzy import normalize
 
     target = word.strip().lower()
+    norm_target = normalize(target)
     candidates: list[str] = []
     for base in [target] + lemma.candidates(target, "fr"):
         if base and len(base) > 1 and base not in candidates:
@@ -600,6 +688,8 @@ def analyse(word: str, lookup) -> tuple[str, str] | None:
             "iez", "aient", "ai", "as", "a", "ont", "is", "it", "îmes", "îtes",
             "irent", "u", "us", "ue", "ues", "ant",
         ),
+        # -ire 动词：décrit / décrite / décris → décrire
+        "ire": ("it", "ite", "its", "ites", "is", "ie", "ies"),
     }
     for infinitive, suffixes in endings.items():
         for suffix in suffixes:
@@ -619,17 +709,24 @@ def analyse(word: str, lookup) -> tuple[str, str] | None:
                 candidates.append(candidate)
 
     # 1) 不规则动词优先（suis -> être，而不是瞎猜成 suir）
-    hit = irregular_index().get(target)
-    if hit and lookup(hit[0]):
-        verb, zh, person = hit
-        return verb, f"{zh}，{person}" if person else zh
+    hit = irregular_index().get(target) or irregular_norm_index().get(norm_target)
+    if hit:
+        resolved = lookup(hit[0])
+        if not isinstance(resolved, str):
+            resolved = hit[0] if resolved else None
+        if resolved:
+            verb, zh, person = hit
+            return resolved, f"{zh}，{person}" if person else zh
 
     # 2) 规则动词：按词尾猜原形，再用词典验证
     for candidate in candidates:
-        data = conjugate(candidate)
-        if not data:
+        resolved = lookup(candidate)
+        if not isinstance(resolved, str):
+            resolved = candidate if resolved else None
+        if not resolved:
             continue
-        if not lookup(candidate):
+        data = conjugate(resolved)
+        if not data:
             continue
         for key, zh, _fr in [
             ("present", "现在时", ""),
@@ -643,8 +740,11 @@ def analyse(word: str, lookup) -> tuple[str, str] | None:
             ("participe", "分词", ""),
         ]:
             for person, form in _persons(key, data[key]):
+                if not form:
+                    continue
                 raw = form[2:] if form.startswith("j'") else form
-                if form and (raw == target or form == target or form.split()[-1] == target):
+                variants = {normalize(form), normalize(raw), normalize(form.split()[-1])}
+                if norm_target in variants:
                     if person in ("现在分词", "过去分词"):
                         label = f"{zh}，{person}"
                     elif key == "imperatif":
@@ -652,5 +752,5 @@ def analyse(word: str, lookup) -> tuple[str, str] | None:
                     else:
                         idx = PERSONS.index(person) if person in PERSONS else -1
                         label = f"{zh}，{PERSON_CN[idx]}" if idx >= 0 else zh
-                    return candidate, label
+                    return resolved, label
     return None

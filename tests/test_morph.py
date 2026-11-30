@@ -9,7 +9,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 sys.path.insert(0, str(ROOT))
 
-from rc import conjug_fr, conjug_la  # noqa: E402
+from rc import conjug_fr, conjug_la, lemma  # noqa: E402
 
 fails: list[str] = []
 
@@ -38,7 +38,7 @@ def main() -> int:
     print("\n[法语反查]")
 
     def lookup(w):
-        return True
+        return w
 
     check("parlait → parler", conjug_fr.analyse("parlait", lookup)[0] == "parler")
     check("fermerait → fermer", conjug_fr.analyse("fermerait", lookup)[0] == "fermer")
@@ -105,6 +105,49 @@ def main() -> int:
     parler = conjug_fr.conjugate("parler")
     check("parler 简单过去时", parler["passe_simple"][:2] == ["parlai", "parlas"], parler["passe_simple"][:2])
     check("furent → être", conjug_fr.analyse("furent", lookup)[0] == "être")
+
+    print("\n[法语 -ire 动词 / 阴性形容词]")
+    decrire = conjug_fr.conjugate("décrire")
+    check(
+        "décrire 过去分词",
+        decrire["participe"] == ["décrivant", "décrit"],
+        decrire["participe"],
+    )
+    check(
+        "décrire 现在时",
+        decrire["present"][:3] == ["décris", "décris", "décrit"],
+        decrire["present"][:3],
+    )
+    check(
+        "décrire 简单过去时",
+        decrire["passe_simple"][0] == "décrivis",
+        decrire["passe_simple"][0],
+    )
+    check(
+        "décrit → décrire",
+        conjug_fr.analyse("décrit", lambda w: "décrire" if w == "décrire" else None)[0]
+        == "décrire",
+    )
+    check(
+        "decrit（无重音）→ décrire",
+        conjug_fr.analyse("decrit", lambda w: "décrire" if w == "decrire" else None)[0]
+        == "décrire",
+    )
+    check(
+        "actuelle → actuel",
+        "actuel" in lemma.french_candidates("actuelle"),
+        lemma.french_candidates("actuelle"),
+    )
+    check(
+        "personnelle → personnel",
+        "personnel" in lemma.french_candidates("personnelle"),
+        lemma.french_candidates("personnelle"),
+    )
+    check(
+        "grosse → gros",
+        "gros" in lemma.french_candidates("grosse"),
+        lemma.french_candidates("grosse"),
+    )
 
     print("\n失败项：", fails if fails else "无")
     return 1 if fails else 0

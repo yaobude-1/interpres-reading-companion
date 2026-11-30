@@ -114,6 +114,7 @@ DEFAULT_CONFIG: dict = {
     },
     "audio_source": "dict_first",
     "dict_view_default": "simple",
+    "form_priority": "dictionary",
     "history_keep": 30,
     "lookup_history_enabled": True,
     "lookup_history_keep": 300,

@@ -262,6 +262,42 @@ class SettingsPagesMixin:
         )
         view_box.pack(side="left", padx=(8, 0))
 
+        form_row = tk.Frame(outer, bg=BG)
+        form_row.pack(fill="x", pady=(0, 6))
+        tk.Label(
+            form_row, text="词形还原", bg=BG, fg=DIM, font=(FONT_FAMILY, 9)
+        ).pack(side="left")
+        self._form_priority_labels = {
+            "dictionary": "词典变形表优先（没有才用规则）",
+            "rules": "程序规则优先（没有才用变形表）",
+        }
+        self._form_priority_key = {
+            value: key for key, value in self._form_priority_labels.items()
+        }
+        current_form = self._form_priority_labels.get(
+            str(self.config.get("form_priority", "dictionary")),
+            self._form_priority_labels["dictionary"],
+        )
+        self.var_form_priority = tk.StringVar(value=tr(current_form))
+        form_box = tk.OptionMenu(
+            form_row,
+            self.var_form_priority,
+            *[tr(value) for value in self._form_priority_labels.values()],
+        )
+        form_box.configure(
+            bg=PANEL, fg=TEXT, activebackground=PANEL, activeforeground=TEXT,
+            relief="flat", highlightthickness=0, font=(FONT_FAMILY, 9), width=26, anchor="w",
+        )
+        form_box["menu"].configure(
+            bg=PANEL, fg=TEXT, activebackground=ACCENT, activeforeground=ON_ACCENT
+        )
+        form_box.pack(side="left", padx=(8, 0))
+        tk.Label(
+            form_row,
+            text="词典自带变形可在「词形与变位表…」里提取",
+            bg=BG, fg=DIM, font=(FONT_FAMILY, 8),
+        ).pack(side="left", padx=(10, 0))
+
         install_row = tk.Frame(outer, bg=BG)
         install_row.pack(fill="x", pady=(0, 6))
         self._button(

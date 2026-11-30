@@ -145,6 +145,10 @@ class SettingsActionsMixin:
                 self.config.data["dict_view_default"] = self._dict_view_label_to_key.get(
                     self.var_dict_view.get(), "simple"
                 )
+            if hasattr(self, "var_form_priority"):
+                self.config.data["form_priority"] = self._form_priority_key.get(
+                    self.var_form_priority.get(), "dictionary"
+                )
             languages = self.config.data.get("languages") or {}
             languages_now = self.config.data.get("languages") or {}
             for code, (voice_var, deck_var) in self.lang_vars.items():

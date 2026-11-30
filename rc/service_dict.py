@@ -444,24 +444,47 @@ class DictMixin(ServiceBase):
         return out
 
     def morph_analysis(self, word: str, lang: str) -> dict | None:
-        """分析变位/变格形式：返回 {lemma, label, tables, form}。"""
+        """分析变位/变格形式：返回 {lemma, label, tables, form}。
+
+        form_priority="dictionary"（默认）先查用户/词典变形表，再退回内置规则；
+        "rules" 先跑内置规则，再退回变形表。
+        """
         text = (word or "").strip().lower()
         if not text or not lang:
             return None
+        priority = str(self.config.get("form_priority", "dictionary") or "dictionary")
+        if priority != "rules":
+            hit = self._user_form_morph(lang, text)
+            if hit:
+                return hit
+        result = self._rule_morph_analysis(text, lang)
+        if result:
+            return result
+        if priority == "rules":
+            return self._user_form_morph(lang, text)
+        return None
+
+    def _user_form_morph(self, lang: str, text: str) -> dict | None:
+        """用户/词典提取的变形表命中。"""
         user_data = getattr(self, "user_lang", None)
-        if user_data is not None:
-            try:
-                user_lemma = user_data.form_lemma(lang, text)
-            except Exception:  # noqa: BLE001 - 用户数据损坏时回退内置规则
-                user_lemma = None
-            if user_lemma and user_lemma.casefold() != text.casefold():
-                return {
-                    "lemma": user_lemma,
-                    "label": "用户词形",
-                    "tables": user_data.table(lang, user_lemma) or [],
-                    "form": text,
-                    "user": True,
-                }
+        if user_data is None:
+            return None
+        try:
+            user_lemma = user_data.form_lemma(lang, text)
+        except Exception:  # noqa: BLE001 - 用户数据损坏时回退内置规则
+            return None
+        if not user_lemma or user_lemma.casefold() == text.casefold():
+            return None
+        return {
+            "lemma": user_lemma,
+            "label": "用户词形",
+            "tables": user_data.table(lang, user_lemma) or [],
+            "form": text,
+            "user": True,
+        }
+
+    def _rule_morph_analysis(self, text: str, lang: str) -> dict | None:
+        """内置变位/变格规则。"""
         dictionary = self.dicts.dictionary(lang)
         if dictionary is None:
             return None
@@ -469,19 +492,57 @@ class DictMixin(ServiceBase):
             if lang == "fr":
                 from . import conjug_fr
 
-                hit = conjug_fr.analyse(text, lambda w: bool(dictionary.lookup(w)))
+                hit = conjug_fr.analyse(
+                    text, lambda w: self._fr_form_lookup(dictionary, w)
+                )
                 if hit:
                     lemma, label = hit
-                    return {"lemma": lemma, "label": label, "tables": conjug_fr.table(lemma), "form": text}
+                    return {
+                        "lemma": lemma,
+                        "label": label,
+                        "tables": conjug_fr.table(lemma),
+                        "form": text,
+                    }
             elif lang == "la":
                 from . import conjug_la
 
-                hit = conjug_la.analyse(text, lambda w: dictionary._mdx.lookup(w), keys=self._latin_keys)
+                hit = conjug_la.analyse(
+                    text,
+                    lambda w: dictionary._mdx.lookup(w),
+                    keys=self._latin_keys,
+                )
                 if hit:
                     lemma, label, tables = hit
-                    return {"lemma": lemma, "label": label, "tables": tables, "form": text}
+                    return {
+                        "lemma": lemma,
+                        "label": label,
+                        "tables": tables,
+                        "form": text,
+                    }
         except Exception:
             log.exception("变位分析失败：%s", text)
+        return None
+
+    @staticmethod
+    def _fr_form_lookup(dictionary, form: str) -> str | None:
+        """法语原形查找：先精确，再重音归一（decrit → décrire）。"""
+        try:
+            if dictionary.raw(form):
+                return form
+        except Exception:  # noqa: BLE001 - 读取失败按未命中处理
+            return None
+        try:
+            index = fuzzy.build_index(dictionary)
+        except Exception:  # noqa: BLE001
+            index = None
+        if index is None:
+            return None
+        for key in index.exact_matches(form):
+            try:
+                if dictionary.raw(key):
+                    return key
+            except Exception:  # noqa: BLE001
+                continue
         return None
 
     def lookup_word(self, text: str, lang: str | None = None) -> dict | None:

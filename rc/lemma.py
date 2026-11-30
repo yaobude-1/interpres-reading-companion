@@ -178,8 +178,12 @@ def french_candidates(word: str) -> list[str]:
             add(base[:-4] + "eux")
         if base.endswith("ère"):
             add(base[:-3] + "er")
-        if base.endswith("elle"):
-            add(base[:-4] + "eau")
+        if base.endswith("lle"):
+            # 双写 l：actuelle → actuel，personnelle → personnel，réelle → réel
+            add(base[:-2])
+        if base.endswith("sse"):
+            # 双写 s：grosse → gros，basse → bas，épaisse → épais
+            add(base[:-2])
         if base.endswith("enne"):
             add(base[:-4] + "en")
         if base.endswith("onne"):
