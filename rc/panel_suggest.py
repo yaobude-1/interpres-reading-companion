@@ -57,7 +57,7 @@ class PanelSuggestMixin:
                 pass
 
     def _route_wheel(self, event) -> str:
-        """滚轮按鼠标位置分派：浮层 → 浮层，内容区 → 内容区，对话区 → 对话区。"""
+        """滚轮按鼠标位置分派：内容区 → 内容区，对话区 → 对话区。"""
         try:
             px, py = self.win.winfo_pointerxy()
         except tk.TclError:
@@ -76,21 +76,9 @@ class PanelSuggestMixin:
             except tk.TclError:
                 return False
 
-        # 建议浮层可见且鼠标在浮层（或输入框）上
-        if self._suggest_rows:
-            try:
-                sw = self.suggest_win
-                if sw.winfo_viewable() and (
-                    inside(sw) or inside(self.dict_input)
-                ):
-                    self.suggest_canvas.yview_scroll(step, "units")
-                    return "break"
-            except tk.TclError:  # 控件可能已销毁，刻意忽略
-                pass
         if inside(self.canvas):
             self._scroll_pane(self.canvas, self.chat_body, step * 2)
             return "break"
-        # 内容区、输入框、顶部区域：都滚内容区
         self._scroll_pane(self.content_canvas, self.content, step * 2)
         return "break"
 
@@ -111,30 +99,6 @@ class PanelSuggestMixin:
             return
         if self._suggest_rows:
             self._hide_suggestions()
-
-    def _suggest_background_click(self, event=None) -> str:
-        """点在浮层空白处：收起浮层，并把这次点击透传给下面的控件。"""
-        x = getattr(event, "x_root", None)
-        y = getattr(event, "y_root", None)
-        self._hide_suggestions()
-        if x is None or y is None:
-            return "break"
-        self.win.after(30, lambda: self._click_through(x, y))
-        return "break"
-
-    def _click_through(self, x: int, y: int) -> None:
-        try:
-            import ctypes
-            import time as _t
-
-            user32 = ctypes.windll.user32
-            user32.SetCursorPos(int(x), int(y))
-            _t.sleep(0.02)
-            user32.mouse_event(0x0002, 0, 0, 0, 0)
-            _t.sleep(0.02)
-            user32.mouse_event(0x0004, 0, 0, 0, 0)
-        except (OSError, AttributeError) as exc:  # noqa: BLE001 - 点击穿透失败可忽略
-            log.debug("面板点击穿透失败: %s", exc)
 
     def _reshow_suggestions(self) -> None:
         """不用重新输入：点输入框 / 按 ↓ 就能把建议重新唤出来。"""
@@ -176,42 +140,11 @@ class PanelSuggestMixin:
         self._suggest_items = []
         self._suggest_index = -1
         try:
-            self.suggest_win.withdraw()
+            self.suggest_box.pack_forget()
+            self.suggest_canvas.configure(height=0)
         except tk.TclError:  # 控件可能已销毁，刻意忽略
             pass
-
-    def _suggest_geometry(self) -> tuple[int, int, int, int]:
-        self.win.update_idletasks()
-        x = self.dict_input.winfo_rootx()
-        y = self.dict_input.winfo_rooty() + self.dict_input.winfo_height() + 2
-        width = max(200, self.dict_input.winfo_width())
-        bottom = self.win.winfo_rooty() + self.win.winfo_height() - 10
-        space = max(90, bottom - y)
-        self.suggest_body.update_idletasks()
-        content = self.suggest_body.winfo_reqheight() + 2
-        height = min(content, 300, space)
-        return x, y, width, height
-
-    def _reposition_suggest(self, _event=None) -> None:
-        if not self._suggest_rows:
-            return
-        try:
-            if not self.suggest_win.winfo_viewable():
-                return
-        except tk.TclError:
-            return
-        x, y, width, height = self._suggest_geometry()
-        top = self.win.winfo_rooty()
-        bottom = top + self.win.winfo_height()
-        # 输入框被滚出窗口：收起，别让浮层飘到窗口外面
-        if y < top + 30 or y > bottom - 30:
-            self._hide_suggestions()
-            return
-        height = min(height, bottom - y - 8)
-        if height < 60:
-            self._hide_suggestions()
-            return
-        self.suggest_win.geometry(f"{width}x{height}+{x}+{y}")
+        self._sync_content_scroll()
 
     def _accept_suggestion(self, word: str) -> None:
         self._hide_suggestions()
@@ -307,29 +240,33 @@ class PanelSuggestMixin:
                 font=(FONT_FAMILY, 10, "bold"), anchor="w",
             )
             name_label.pack(side="left", padx=(10, 0), pady=3)
+            labels = [name_label]
             pos = (item.get("pos") or "").strip()
             if pos:
-                tk.Label(
+                pos_label = tk.Label(
                     row, text=pos, bg=PANEL, fg=ACCENT, font=(FONT_FAMILY, 8)
-                ).pack(side="left", padx=(8, 0))
+                )
+                pos_label.pack(side="left", padx=(8, 0))
+                labels.append(pos_label)
             gloss = (item.get("gloss") or "").strip()
             if gloss:
-                tk.Label(
+                gloss_label = tk.Label(
                     row, text=gloss[:42], bg=PANEL, fg=MUTED,
                     font=(FONT_FAMILY, 9), anchor="w",
-                ).pack(side="left", padx=(10, 0))
-            for widget in (row, name_label):
+                )
+                gloss_label.pack(side="left", padx=(10, 0))
+                labels.append(gloss_label)
+            for widget in [row] + labels:
                 widget.configure(cursor="hand2")
                 widget.bind("<Button-1>", lambda _e, w=name: self._accept_suggestion(w))
             self._suggest_rows.append(row)
         self._suggest_bind_all(self.suggest_body)
         self.suggest_canvas.yview_moveto(0.0)
-        x, y, width, height = self._suggest_geometry()
-        self.suggest_win.geometry(f"{width}x{height}+{x}+{y}")
-        self.suggest_win.deiconify()
-        self.suggest_win.lift()
         self.win.update_idletasks()
-        self._reposition_suggest()
+        height = min(self.suggest_body.winfo_reqheight() + 2, 300)
+        self.suggest_canvas.configure(height=height)
+        self.suggest_box.pack(fill="x", pady=(4, 0), before=self.dict_result)
+        self._sync_content_scroll()
 
     def _render_fuzzy(self, word: str, lang: str | None, exclude: str = "") -> None:
         """在查词结果下面列相近的词（前缀/纠错/重音归一）。"""

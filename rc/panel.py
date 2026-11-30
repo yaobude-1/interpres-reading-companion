@@ -269,29 +269,15 @@ class MainPanel(
         self.dict_input.bind("<Return>", lambda _e: (self._lookup_dict(record=True), "break")[1])
         self.dict_input.bind("<KeyRelease>", self._on_dict_typing)
 
-        # 输入框下方的建议列表：独立半透明浮层，跟随窗口移动、可滚轮滑动
-        self.suggest_win = tk.Toplevel(self.win)
-        self.suggest_win.withdraw()
-        self.suggest_win.overrideredirect(True)
-        try:
-            # 设成主窗口的附属窗口：跟随/随主窗口最小化，不再压在其他程序上面
-            self.suggest_win.transient(self.win)
-        except tk.TclError:  # 平台不支持 transient 时忽略
-            pass
-        self.suggest_win.configure(bg=PANEL)
-        try:
-            self.suggest_win.attributes("-alpha", 0.96)
-        except tk.TclError:  # 控件可能已销毁，刻意忽略
-            pass
-        shell = tk.Frame(
-            self.suggest_win, bg=PANEL, highlightthickness=1,
+        # 输入框下方的建议列表：内嵌在页面里（随内容一起滚动），不再是独立窗口
+        self.suggest_box = tk.Frame(
+            self.dict_frame, bg=PANEL, highlightthickness=1,
             highlightbackground="#3d4454", bd=0,
         )
-        shell.pack(fill="both", expand=True)
         self.suggest_canvas = tk.Canvas(
-            shell, bg=PANEL, highlightthickness=0, bd=0, takefocus=0
+            self.suggest_box, bg=PANEL, highlightthickness=0, bd=0, takefocus=0, height=0
         )
-        self.suggest_canvas.pack(fill="both", expand=True)
+        self.suggest_canvas.pack(fill="x")
         self.suggest_body = tk.Frame(self.suggest_canvas, bg=PANEL)
         self._suggest_item = self.suggest_canvas.create_window(
             (0, 0), window=self.suggest_body, anchor="nw"
@@ -308,12 +294,9 @@ class MainPanel(
         )
         for widget in (self.suggest_canvas, self.suggest_body):
             widget.bind("<MouseWheel>", self._suggest_wheel)
-            widget.bind("<Button-1>", self._suggest_background_click)
-        self.suggest_win.bind("<Button-1>", self._suggest_background_click)
         self._suggest_rows: list[tk.Frame] = []
         self._suggest_index = -1
         self._suggest_items: list[dict] = []
-        self.win.bind("<Configure>", self._reposition_suggest, add="+")
         self.win.bind("<Configure>", self._on_panel_configure, add="+")
         self.win.bind("<MouseWheel>", self._route_wheel, add="+")
         self.win.bind("<Button-1>", self._dismiss_on_click, add="+")
