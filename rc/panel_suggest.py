@@ -176,10 +176,6 @@ class PanelSuggestMixin:
         self._suggest_items = []
         self._suggest_index = -1
         try:
-            self.suggest_win.attributes("-topmost", False)
-        except tk.TclError:  # 控件可能已销毁，刻意忽略
-            pass
-        try:
             self.suggest_win.withdraw()
         except tk.TclError:  # 控件可能已销毁，刻意忽略
             pass
@@ -331,10 +327,6 @@ class PanelSuggestMixin:
         x, y, width, height = self._suggest_geometry()
         self.suggest_win.geometry(f"{width}x{height}+{x}+{y}")
         self.suggest_win.deiconify()
-        try:
-            self.suggest_win.attributes("-topmost", True)
-        except tk.TclError:
-            pass
         self.suggest_win.lift()
         self.win.update_idletasks()
         self._reposition_suggest()

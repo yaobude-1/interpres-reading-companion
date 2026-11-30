@@ -273,6 +273,11 @@ class MainPanel(
         self.suggest_win = tk.Toplevel(self.win)
         self.suggest_win.withdraw()
         self.suggest_win.overrideredirect(True)
+        try:
+            # 设成主窗口的附属窗口：跟随/随主窗口最小化，不再压在其他程序上面
+            self.suggest_win.transient(self.win)
+        except tk.TclError:  # 平台不支持 transient 时忽略
+            pass
         self.suggest_win.configure(bg=PANEL)
         try:
             self.suggest_win.attributes("-alpha", 0.96)
