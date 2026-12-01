@@ -58,6 +58,7 @@ class DictViewMixin:
         self._dict_word = word or entry.get("word") or entry.get("query") or ""
         self.current = None
         self._clear(keep_web=True)
+        self._dict_tabs = None
         self._dict_editing = False
         self._dict_entry = None
         self.title.configure(text="查词")
@@ -178,9 +179,12 @@ class DictViewMixin:
 
         morph = entry.get("morph") or {}
         if morph:
+            # 原形条放在视图切换之下、内容之上：原版视图也能看到、能点。
+            morph_bar = tk.Frame(self.body, bg=BG)
+            morph_bar.pack(fill="x", pady=(0, 4))
             lemma_text = morph.get("lemma") or ""
             lemma_label = self._label(
-                simple,
+                morph_bar,
                 f"原形 {lemma_text}（{morph.get('label', '')}）",
                 fg=ACCENT,
                 font=(FONT_FAMILY, 9),
@@ -189,8 +193,9 @@ class DictViewMixin:
             if lemma_text:
                 lemma_label.configure(cursor="hand2")
                 lemma_label.bind("<Button-1>", lambda _e, w=lemma_text: self._dict_jump(w))
-            tabs = tk.Frame(simple, bg=BG)
+            tabs = tk.Frame(morph_bar, bg=BG)
             tabs.pack(fill="x", pady=(0, 4))
+            self._dict_tabs = tabs
             self._dict_tab_meaning = tk.Label(
                 tabs, text="释义", bg=PANEL, fg=TEXT, font=(FONT_FAMILY, 9, "bold"),
                 padx=12, pady=4, cursor="hand2",
@@ -222,16 +227,33 @@ class DictViewMixin:
         self._reveal()
 
     def _show_dict_tab(self, name: str) -> None:
+        if not hasattr(self, "_dict_tab_conj") or not hasattr(self, "_dict_conj"):
+            return
+        if getattr(self, "_dict_view_mode", "simple") == "original":
+            # 原版视图下点「释义 / 时态」：切回精简视图，表格才有地方显示
+            self._set_dict_view_mode("simple")
         if name == "conj":
             self._dict_meaning.pack_forget()
             self._dict_conj.pack(fill="x")
-            self._dict_tab_conj.configure(bg=PANEL, fg=TEXT)
-            self._dict_tab_meaning.configure(bg=BG, fg=DIM)
         else:
             self._dict_conj.pack_forget()
             self._dict_meaning.pack(fill="x")
-            self._dict_tab_meaning.configure(bg=PANEL, fg=TEXT)
-            self._dict_tab_conj.configure(bg=BG, fg=DIM)
+        self._style_dict_tabs(name)
+
+    def _style_dict_tabs(self, active: str = "") -> None:
+        for tab_name, tab in (
+            ("meaning", getattr(self, "_dict_tab_meaning", None)),
+            ("conj", getattr(self, "_dict_tab_conj", None)),
+        ):
+            if tab is None:
+                continue
+            try:
+                tab.configure(
+                    bg=PANEL if tab_name == active else BG,
+                    fg=TEXT if tab_name == active else DIM,
+                )
+            except tk.TclError:  # 控件可能已销毁，刻意忽略
+                pass
 
     # ------------------------------------------------------------ inline original
     def _set_dict_view_mode(self, mode: str) -> None:
@@ -271,6 +293,13 @@ class DictViewMixin:
             except tk.TclError:
                 pass
             self._build_dict_simple_content()
+        tabs = getattr(self, "_dict_tabs", None)
+        if tabs is not None:
+            try:
+                tabs.pack(fill="x", pady=(0, 4))
+            except tk.TclError:  # 控件可能已销毁，刻意忽略
+                pass
+        self._style_dict_tabs("meaning")
         self._restore_outer_scrollbar()
         self._update_dict_view_buttons()
         try:
@@ -318,6 +347,13 @@ class DictViewMixin:
                 simple.pack_forget()
             except tk.TclError:
                 pass
+        # 原版视图不需要「释义 / 时态」页签，只保留上面的原形条
+        tabs = getattr(self, "_dict_tabs", None)
+        if tabs is not None:
+            try:
+                tabs.pack_forget()
+            except tk.TclError:
+                pass
         frame.pack(fill="x", pady=(4, 0))
         host.show()
         self._use_inline_scrollbar()
@@ -326,6 +362,7 @@ class DictViewMixin:
         except tk.TclError:
             pass
         self._resize_inline_dict()
+        self._style_dict_tabs("")
         self._update_dict_view_buttons()
         if getattr(self, "_dict_view_notice", None) is not None:
             self._dict_view_notice.configure(text="")
