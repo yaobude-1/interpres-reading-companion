@@ -68,8 +68,7 @@ DEFAULT_BACK = """{{FrontSide}}
 <hr id=answer>
 {{#POS}}<div class="rc-pos">{{POS}}</div>{{/POS}}
 <div class="rc-meaning">{{Meaning}}</div>
-{{#Example}}<div class="rc-example">{{Example}}{{#ExampleCN}}<div class="rc-example-cn">{{ExampleCN}}</div>{{/ExampleCN}}</div>{{/Example}}</div>
-<div class="rc-book">{{Book}} · {{Language}}</div>"""
+{{#Example}}<div class="rc-example">{{Example}}{{#ExampleCN}}<div class="rc-example-cn">{{ExampleCN}}</div>{{/ExampleCN}}</div>{{/Example}}</div>"""
 
 FRONT = DEFAULT_FRONT
 BACK = DEFAULT_BACK
