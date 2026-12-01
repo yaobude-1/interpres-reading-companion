@@ -261,7 +261,13 @@ class Dictionary:
         root = parse(html)
         node = root.find("h1", cls="ohd-headword")
         if node:
-            entry.word = node.clean_text() or entry.word
+            head = node.clean_text()
+            sup = node.find("sup", cls="ohd-homograph")
+            if sup is not None:
+                marker = sup.clean_text().strip()
+                if marker and head.rstrip().endswith(marker):
+                    head = head.rstrip()[: -len(marker)]
+            entry.word = head.strip() or entry.word
         node = root.find("div", cls="ohd-pronunciation")
         if node:
             entry.phonetic = node.clean_text().strip(" /")
@@ -322,6 +328,35 @@ class Dictionary:
                         sense = Sense(pos=pos)
                         sense.definition = f"{src} — {tgt}" if tgt else src
                         entry.senses.append(sense)
+        if not entry.senses:
+            # 单词语性词条没有 ohd-pos-block：词性写在导语里，义项直接在 ohd-sense-list 下
+            pos = ""
+            body = root.find("div", cls="ohd-body")
+            if body is not None:
+                cue = body.find("i", cls="ohd-cue")
+                if cue is not None:
+                    pos = cue.clean_text().strip()
+            for block in root.find_all("div", cls="ohd-sense"):
+                content = block.find("div", cls="ohd-sense-content")
+                if content is None:
+                    continue
+                sense = Sense(pos=pos)
+                lines = content.clean_text().split("\n")
+                if lines:
+                    sense.definition = lines[0]
+                for example in block.find_all("blockquote", cls="ohd-example"):
+                    source = example.find(cls="ohd-example-source")
+                    target = example.find(cls="ohd-example-target")
+                    if source is not None:
+                        sense.example = source.clean_text()
+                    if target is not None:
+                        sense.example_cn = target.clean_text()
+                    if sense.example:
+                        break
+                if sense.definition:
+                    entry.senses.append(sense)
+            if pos and not entry.pos:
+                entry.pos = pos
         if first_pos:
             entry.pos = first_pos
 

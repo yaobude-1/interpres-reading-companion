@@ -251,6 +251,36 @@ def extract_ohd_rich(html: str, headword: str = "") -> list[dict]:
             senses.append({"no": "", "def_html": "", "examples": loose})
         if senses:
             out.append({"part": part, "pos": pos, "senses": senses})
+    if not out:
+        # 单词语性词条：没有 ohd-pos-block，词性在导语里，义项直接在 ohd-sense-list 下
+        pos = ""
+        cues = tree.xpath('//div[contains(@class, "ohd-body")]//i[contains(@class, "ohd-cue")]')
+        if cues:
+            pos = " ".join("".join(cues[0].itertext()).split())
+        direct: list[dict] = []
+        for sense in tree.xpath('//div[@class="ohd-sense"]'):
+            content = sense.xpath('./div[@class="ohd-sense-content"]')
+            if not content:
+                continue
+            first = content[0].xpath('./span[1]')
+            no = " ".join("".join(sense.xpath('./span[contains(@class, "ohd-sense-no")]//text()')).split())
+            def_html = _sanitize(_text_html(first[0])) if first else ""
+            if headword:
+                def_html = def_html.replace("~", f"<b>{headword}</b>")
+            examples: list[tuple[str, str]] = []
+            for ex in sense.xpath('.//blockquote[contains(@class, "ohd-example")]'):
+                src_el = ex.xpath('.//span[contains(@class, "ohd-example-source")]')
+                tgt_el = ex.xpath('.//span[contains(@class, "ohd-example-target")]')
+                src = _sanitize(_text_html(src_el[0])) if src_el else ""
+                tgt = _sanitize(_text_html(tgt_el[0])) if tgt_el else ""
+                if headword:
+                    src = src.replace("~", f"<b>{headword}</b>")
+                if src:
+                    examples.append((src, tgt))
+            if def_html or examples:
+                direct.append({"no": no, "def_html": def_html, "examples": examples})
+        if direct:
+            out.append({"part": "", "pos": pos, "senses": direct})
     return out
 
 
@@ -414,7 +444,7 @@ def auto_extract(html: str, headword: str = "") -> list[dict]:
     if not html:
         return []
     try:
-        if 'ohd-pos-block' in html:
+        if 'ohd-pos-block' in html or 'ohd-sense-list' in html:
             return extract_ohd_rich(html, headword)
         if 'OxfordLatin' in html or 'font-size:150%' in html:
             return extract_latin_rich(html, headword)
