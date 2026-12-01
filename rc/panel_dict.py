@@ -354,6 +354,7 @@ class PanelDictMixin:
             child.destroy()
         self._dict_view_entry = entry
         self._dict_view_query = word
+        self._panel_tabs = None
         if self._dict_web_frame is not None:
             try:
                 self._dict_web_frame.pack_forget()
@@ -452,6 +453,7 @@ class PanelDictMixin:
                 lemma_label.bind("<Button-1>", lambda _e, w=lemma_text: self._dict_lookup_word(w))
             tabs = tk.Frame(morph_bar, bg=BG)
             tabs.pack(fill="x", pady=(0, 4))
+            self._panel_tabs = tabs
             has_cases = any((t or {}).get("cases") for t in (morph.get("tables") or []))
             self._panel_tab_meaning = tk.Label(
                 tabs, text="释义", bg=PANEL, fg=TEXT, font=(FONT_FAMILY, 9, "bold"),
@@ -546,6 +548,12 @@ class PanelDictMixin:
             except tk.TclError:
                 pass
             self._build_dict_simple_content()
+        tabs = getattr(self, "_panel_tabs", None)
+        if tabs is not None:
+            try:
+                tabs.pack(fill="x", pady=(0, 4))
+            except tk.TclError:  # 控件可能已销毁，刻意忽略
+                pass
         self._style_panel_tabs("meaning")
         self._update_dict_view_buttons()
 
@@ -652,6 +660,13 @@ class PanelDictMixin:
         if simple is not None:
             try:
                 simple.pack_forget()
+            except tk.TclError:
+                pass
+        # 原版视图不需要「释义 / 时态」页签，只保留上面的原形条
+        tabs = getattr(self, "_panel_tabs", None)
+        if tabs is not None:
+            try:
+                tabs.pack_forget()
             except tk.TclError:
                 pass
         frame.pack(fill="both", expand=True, pady=(4, 0))

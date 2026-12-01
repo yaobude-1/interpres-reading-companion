@@ -73,13 +73,13 @@ def main() -> int:
     app.root.update()
     items = [it["word"] for it in app.panel._suggest_items]
     check("建议里有 test", "test" in items, str(items[:6]))
-    check("建议浮层已显示", app.panel.suggest_win.winfo_viewable() == 1)
+    check("建议列表已显示", app.panel.suggest_box.winfo_viewable() == 1)
     check(
         "建议在输入框下方",
-        app.panel.suggest_win.winfo_rooty()
+        app.panel.suggest_box.winfo_rooty()
         >= app.panel.dict_input.winfo_rooty() + app.panel.dict_input.winfo_height(),
     )
-    check("浮层半透明", float(app.panel.suggest_win.attributes("-alpha")) < 1.0)
+    check("建议列表内嵌在页面里", app.panel.suggest_box.winfo_manager() == "pack")
 
     print("\n[键盘选择]")
     app.panel._on_suggest_key(Key("Down"))
@@ -90,7 +90,7 @@ def main() -> int:
     app.root.update()
     time.sleep(0.2)
     check("回车采纳建议", app.panel.dict_input.get() == chosen, app.panel.dict_input.get())
-    check("采纳后收起", app.panel.suggest_win.winfo_viewable() == 0)
+    check("采纳后收起", app.panel.suggest_box.winfo_viewable() == 0)
 
     print("\n[Esc 收起]")
     app.panel.dict_input.delete(0, "end")
@@ -99,7 +99,7 @@ def main() -> int:
     app.root.update()
     app.panel._on_suggest_key(Key("Escape"))
     app.root.update()
-    check("Esc 后收起", app.panel.suggest_win.winfo_viewable() == 0)
+    check("Esc 后收起", app.panel.suggest_box.winfo_viewable() == 0)
 
     print("\n[滚动条]")
     app.panel.dict_input.delete(0, "end")

@@ -26,6 +26,11 @@ class PanelSuggestMixin:
             if event.keysym in ("Down", "Up"):
                 self._reshow_suggestions()
                 return "break" if self._suggest_rows else ""
+            if event.keysym == "Return":
+                # 没有建议列表时，回车直接查词，不必去点「查」
+                self._hide_suggestions()
+                self._lookup_dict(record=True)
+                return "break"
             return ""
         rows = self._suggest_rows
         if event.keysym == "Down":
