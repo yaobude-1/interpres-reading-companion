@@ -198,6 +198,30 @@ def _text_html(el) -> str:
     return "".join(parts)
 
 
+def _ohd_example_pair(ex) -> tuple[str, str]:
+    """OHD 例句：常规用 source/target；短语形式用 i.ohd-pattern / b.ohd-phrase。"""
+    src_el = ex.xpath('.//span[contains(@class, "ohd-example-source")]')
+    tgt_el = ex.xpath('.//span[contains(@class, "ohd-example-target")]')
+    if src_el:
+        return (
+            _sanitize(_text_html(src_el[0])),
+            _sanitize(_text_html(tgt_el[0])) if tgt_el else "",
+        )
+    nodes = ex.xpath(
+        './/i[contains(@class, "ohd-pattern")] | .//b[contains(@class, "ohd-phrase")]'
+    )
+    if not nodes:
+        return "", ""
+    src = _sanitize(_text_html(nodes[0]))
+    content = ex.xpath('.//div[contains(@class, "ohd-example-content")]')
+    text = _sanitize(_text_html(content[0])) if content else ""
+    plain_src = " ".join(re.sub(r"<[^>]+>", " ", src).split())
+    plain = " ".join(re.sub(r"<[^>]+>", " ", text).split())
+    if plain_src:
+        plain = plain.replace(plain_src, "", 1)
+    return src, plain.strip()
+
+
 def extract_ohd_rich(html: str, headword: str = "") -> list[dict]:
     """法语词条 → [{part, pos, senses:[{no, def_html, examples:[(src_html, tgt_html)]}]}]。"""
     if not html:
@@ -226,10 +250,7 @@ def extract_ohd_rich(html: str, headword: str = "") -> list[dict]:
                 def_html = def_html.replace("~", f"<b>{headword}</b>")
             examples: list[tuple[str, str]] = []
             for ex in sense.xpath('.//blockquote[contains(@class, "ohd-example")]'):
-                src_el = ex.xpath('.//span[contains(@class, "ohd-example-source")]')
-                tgt_el = ex.xpath('.//span[contains(@class, "ohd-example-target")]')
-                src = _sanitize(_text_html(src_el[0])) if src_el else ""
-                tgt = _sanitize(_text_html(tgt_el[0])) if tgt_el else ""
+                src, tgt = _ohd_example_pair(ex)
                 if headword:
                     src = src.replace("~", f"<b>{headword}</b>")
                 if src:
@@ -269,10 +290,7 @@ def extract_ohd_rich(html: str, headword: str = "") -> list[dict]:
                 def_html = def_html.replace("~", f"<b>{headword}</b>")
             examples: list[tuple[str, str]] = []
             for ex in sense.xpath('.//blockquote[contains(@class, "ohd-example")]'):
-                src_el = ex.xpath('.//span[contains(@class, "ohd-example-source")]')
-                tgt_el = ex.xpath('.//span[contains(@class, "ohd-example-target")]')
-                src = _sanitize(_text_html(src_el[0])) if src_el else ""
-                tgt = _sanitize(_text_html(tgt_el[0])) if tgt_el else ""
+                src, tgt = _ohd_example_pair(ex)
                 if headword:
                     src = src.replace("~", f"<b>{headword}</b>")
                 if src:

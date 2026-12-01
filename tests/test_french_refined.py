@@ -55,9 +55,14 @@ def main() -> int:
         print("\n[Anki Meaning]")
         from rc.rich import auto_extract, render_interpres
 
-        html = render_interpres(auto_extract(dictionary.raw("vers") or "", "vers"))
+        blocks = auto_extract(dictionary.raw("vers") or "", "vers")
+        html = render_interpres(blocks)
         check("有义项内容", "toward" in html, html[:80])
         check("不含整段导语", "Lorsque vers indique" not in html, html[:80])
+        pairs = [pair for block in blocks for sense in block["senses"] for pair in sense["examples"]]
+        quais = [pair for pair in pairs if "les quais" in pair[0]]
+        check("收录短语型例句", bool(quais) and "trains" in quais[0][1], str(quais[:1]))
+        check("例句数量和词典一致", len(pairs) == 18, str(len(pairs)))
 
         print("\n[多词性词条不受影响]")
         court = dictionary.lookup("court")

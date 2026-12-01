@@ -28,8 +28,10 @@ log = logging.getLogger("rc")
 
 
 def _ohd_example_pair(example) -> tuple[str, str]:
-    """OHD 例句 → (法语, 英语)；短语块用 b.ohd-phrase 而不是 source/target。"""
+    """OHD 例句 → (法语, 英语)；短语块用 b.ohd-phrase / i.ohd-pattern。"""
     phrase = example.find("b", cls="ohd-phrase")
+    if phrase is None:
+        phrase = example.find("i", cls="ohd-pattern")
     if phrase is not None:
         source = phrase.clean_text()
         content = example.find("div", cls="ohd-example-content")
