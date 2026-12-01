@@ -891,6 +891,29 @@ def setup_logging(data_dir: Path, debug: bool) -> None:
     )
 
 
+_CRASH_FILE = None
+
+
+def _setup_crash_capture(data_dir: Path) -> None:
+    """pythonw 下 stderr 是空的：把 C 层 stderr 和 faulthandler 落到 crash.log。"""
+    global _CRASH_FILE
+    try:
+        data_dir.mkdir(parents=True, exist_ok=True)
+        path = data_dir / "crash.log"
+        fd = os.open(str(path), os.O_WRONLY | os.O_CREAT | os.O_APPEND)
+        try:
+            os.dup2(fd, 2)  # C 层 stderr -> crash.log
+        finally:
+            os.close(fd)
+        _CRASH_FILE = open(path, "ab")
+        import faulthandler
+
+        faulthandler.enable(file=_CRASH_FILE, all_threads=True)
+        logging.getLogger("app").info("崩溃日志已启用：%s", path)
+    except Exception as exc:  # noqa: BLE001 - 崩溃日志失败不能影响启动
+        logging.getLogger("app").debug("启用崩溃日志失败: %s", exc)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Interpres")
     parser.add_argument("--data-dir", help="数据目录（默认 ~/.reading-companion）")
@@ -912,6 +935,7 @@ def main(argv: list[str] | None = None) -> int:
     i18n.set_language(str(config.get("ui_lang", "zh")))
     i18n.install()
     setup_logging(config.data_dir, args.debug)
+    _setup_crash_capture(config.data_dir)
     logging.getLogger("app").info("启动 Interpres %s", __version__)
     if args.selftest:
         app = Application(config, enable_hotkeys=True, silent=True)

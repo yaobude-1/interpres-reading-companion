@@ -101,6 +101,7 @@ class WebViewHost:
         self._pending_load = None
         self._ready_callbacks: list = []
         self._script_callbacks: list = []
+        self._pending: list[tuple[str, object]] = []
         try:
             self.frame.bind("<Destroy>", self._on_frame_destroy, add="+")
         except Exception as exc:  # noqa: BLE001
@@ -375,13 +376,10 @@ class WebViewHost:
 
     # ------------------------------------------------------------------- loop
     def _on_webview_focus(self, _sender=None, _args=None) -> None:
-        """WebView2 获得焦点（用户点了原版词条）：通知 Tk 让搜索框失焦。"""
+        """WebView2 获得焦点（用户点了原版词条）：只入队，由 Tk 侧统一消费。"""
         if self.on_focus is None:
             return
-        try:
-            self.frame.after(0, self.on_focus)
-        except Exception as exc:  # noqa: BLE001
-            log.debug("WebView2 焦点回调失败: %s", exc)
+        self._pending.append(("focus", None))
 
     def _on_frame_destroy(self, event) -> None:
         if event.widget is not self.frame:
@@ -425,6 +423,7 @@ class WebViewHost:
             self._Application.DoEvents()
         except Exception as exc:  # noqa: BLE001
             log.debug("WebView2 host: %s", exc)
+        self._flush_pending()
         interval = 15 if time.time() < self._active_until else 45
         try:
             self._pump_id = self.frame.after(interval, self._pump)
@@ -434,6 +433,18 @@ class WebViewHost:
     def pause(self, seconds: float = 0.25) -> None:
         """Pause the WinForms message pump while Tk is moving/resizing."""
         self._pump_paused_until = max(self._pump_paused_until, time.time() + seconds)
+
+    def _flush_pending(self) -> None:
+        """在 Tk 线程上消费 .NET 回调排队的事件（避免在 .NET 回调里直接调 Tcl）。"""
+        while self._pending:
+            kind, value = self._pending.pop(0)
+            try:
+                if kind == "lookup" and self.on_lookup is not None:
+                    self.on_lookup(value)
+                elif kind == "focus" and self.on_focus is not None:
+                    self.on_focus()
+            except Exception as exc:  # noqa: BLE001
+                log.debug("WebView2 回调失败 (%s): %s", kind, exc)
 
     def _touch(self, seconds: float = 2.0) -> None:
         self._active_until = max(self._active_until, time.time() + seconds)
@@ -459,10 +470,7 @@ class WebViewHost:
                 log.debug("取消内部链接失败: %s", exc)
             word = (parse_qs(urlparse(uri).query).get("word") or [""])[0].strip()
             if word and self.on_lookup is not None:
-                try:
-                    self.frame.after(0, lambda w=word: self.on_lookup(w))
-                except Exception as exc:  # noqa: BLE001
-                    log.debug("WebView2 lookup callback: %s", exc)
+                self._pending.append(("lookup", word))
             return
         if low.startswith(("http://", "https://")):
             host = (urlparse(uri).hostname or "").lower()
