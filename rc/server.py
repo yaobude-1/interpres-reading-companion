@@ -79,7 +79,11 @@ class ApiServer:
             self.service, self.token, self.on_show_settings, self.on_show_panel
         )
         self._httpd = _LocalServer(("127.0.0.1", self.port), handler)
-        self._thread = threading.Thread(target=self._httpd.serve_forever, daemon=True, name="api")
+        self._thread = threading.Thread(
+            target=lambda hd=self._httpd: hd.serve_forever(0.1),
+            daemon=True,
+            name="api",
+        )
         self._thread.start()
 
     def stop(self) -> None:

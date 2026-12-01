@@ -117,6 +117,6 @@ class TrayIcon:
         self._thread = None
         if thread is not None and thread.is_alive():
             try:
-                thread.join(timeout=1.0)
+                thread.join(timeout=0.3)
             except RuntimeError as exc:  # noqa: BLE001 - 线程未启动时 join 会报错
                 log.debug("等待托盘线程退出失败: %s", exc)

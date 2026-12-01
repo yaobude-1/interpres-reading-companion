@@ -795,6 +795,16 @@ class Application(PanelMixin, FlowMixin, MediaMixin):
         if self.quitting:
             return
         self.quitting = True
+        # 先让所有窗口立刻消失，再从容收尾（托盘/API 停止各要几百毫秒）
+        try:
+            for window in self.root.winfo_children():
+                try:
+                    window.withdraw()
+                except tk.TclError:
+                    pass
+            self.root.withdraw()
+        except tk.TclError:
+            pass
         try:
             self.service.tts.stop()
         except Exception as exc:  # noqa: BLE001 - 退出时尽力停止语音
@@ -837,23 +847,37 @@ _MUTEX_HANDLE = None
 
 
 def _single_instance(config) -> bool:
-    """单实例：已经有一个在跑就把它叫到前面（隐藏时让它打开面板），自己退出。"""
+    """单实例：已经有一个在跑就把它叫到前面；如果它正在退出，等它释放锁再启动。"""
     global _MUTEX_HANDLE
     import ctypes
 
+    kernel32 = ctypes.windll.kernel32
+    name = "Global\\Interpres_SingleInstance"
     try:
-        _MUTEX_HANDLE = ctypes.windll.kernel32.CreateMutexW(
-            None, False, "Global\\Interpres_SingleInstance"
-        )
-        if ctypes.windll.kernel32.GetLastError() == 183:  # ERROR_ALREADY_EXISTS
+        handle = kernel32.CreateMutexW(None, False, name)
+        if handle and kernel32.GetLastError() == 183:  # ERROR_ALREADY_EXISTS
+            kernel32.CloseHandle(handle)
             if _focus_existing_window():
                 return False
             if _show_panel_of_running(config):
                 return False
             if _show_settings_of_running(config):
                 return False
+            # 通知不到：多半是老实例正在退出（pythonnet/WebView2 卸载要 1-2 秒）。
+            # 等它把互斥体放掉再启动，避免误弹“已经在后台运行”。
+            deadline = time.time() + 2.5
+            while time.time() < deadline:
+                time.sleep(0.15)
+                handle = kernel32.CreateMutexW(None, False, name)
+                if not handle:
+                    break
+                if kernel32.GetLastError() != 183:
+                    _MUTEX_HANDLE = handle
+                    return True
+                kernel32.CloseHandle(handle)
             _warn_already_running()
             return False
+        _MUTEX_HANDLE = handle
     except Exception as exc:  # noqa: BLE001 - 单实例检查失败时按“没有实例”处理
         log.warning("单实例检查失败: %s", exc)
     return True
@@ -933,6 +957,15 @@ def _setup_crash_capture(data_dir: Path) -> None:
         logging.getLogger("app").debug("启用崩溃日志失败: %s", exc)
 
 
+def _fast_exit() -> None:
+    """收尾完成后直接退出：pythonnet/WebView2 卸载可能要 1-2 秒，别让单实例锁一直占着。"""
+    try:
+        logging.shutdown()
+    except Exception as exc:  # noqa: BLE001 - 日志收尾失败也要退出
+        log.debug("关闭日志失败: %s", exc)
+    os._exit(0)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Interpres")
     parser.add_argument("--data-dir", help="数据目录（默认 ~/.reading-companion）")
@@ -980,6 +1013,7 @@ def main(argv: list[str] | None = None) -> int:
 
         app.root.after(2500, _finish)
         app.run()
+        _fast_exit()
         return 0
     if not args.translate and not args.version and not _single_instance(config):
         logging.getLogger("app").info("已有实例在运行，本次启动退出")
@@ -1000,6 +1034,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.no_hotkeys:
         app = Application(config, enable_hotkeys=False)
         app.run()
+        _fast_exit()
         return 0
 
     # 单实例：Windows 上端口占用检查不可靠，用内核互斥体
@@ -1015,6 +1050,7 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         app = Application(config, enable_hotkeys=True, silent=args.silent)
         app.run()
+        _fast_exit()
     return 0
 
 
