@@ -164,12 +164,15 @@ class PanelSuggestMixin:
         self._suggest_rows = []
         self._suggest_items = []
         self._suggest_index = -1
+        was_mapped = False
         try:
+            was_mapped = bool(self.suggest_box.winfo_ismapped())
             self.suggest_box.pack_forget()
             self.suggest_canvas.configure(height=0)
         except tk.TclError:  # 控件可能已销毁，刻意忽略
             pass
-        self._sync_content_scroll()
+        if was_mapped:
+            self._sync_content_scroll()
 
     def _accept_suggestion(self, word: str) -> None:
         self._hide_suggestions()
@@ -185,11 +188,12 @@ class PanelSuggestMixin:
 
     def _update_suggestions(self) -> None:
         word = self.dict_input.get().strip()
-        self._hide_suggestions()
-        if len(word) < 1 or not self.service.has_dictionaries():
-            return
+        # 先不收起旧列表：等新结果回来原地替换，避免页面先往上一跳再往下一跳。
         self._suggest_gen = getattr(self, "_suggest_gen", 0) + 1
         generation = self._suggest_gen
+        if len(word) < 1 or not self.service.has_dictionaries():
+            self._hide_suggestions()
+            return
         if getattr(self, "_suggest_queue", None) is None:
             self._suggest_queue = queue.Queue()
         self._ensure_suggest_poll()
@@ -240,7 +244,9 @@ class PanelSuggestMixin:
                     self._render_suggestions(items)
                 else:
                     self._hide_suggestions()
-                    if word:
+                    if word and word != getattr(self, "_suggest_autolookup_word", ""):
+                        # 同一个词只自动查一次，反复点输入框不会反复重渲染
+                        self._suggest_autolookup_word = word
                         self._lookup_dict()
         try:
             self._suggest_poll_job = self.win.after(120, self._poll_suggestions)
@@ -290,7 +296,8 @@ class PanelSuggestMixin:
         self.win.update_idletasks()
         height = min(self.suggest_body.winfo_reqheight() + 2, 300)
         self.suggest_canvas.configure(height=height)
-        self.suggest_box.pack(fill="x", pady=(4, 0), before=self.dict_result)
+        if not self.suggest_box.winfo_ismapped():
+            self.suggest_box.pack(fill="x", pady=(4, 0), before=self.dict_result)
         self._sync_content_scroll()
 
     def _render_fuzzy(self, word: str, lang: str | None, exclude: str = "") -> None:
