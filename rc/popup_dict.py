@@ -322,9 +322,17 @@ class DictViewMixin:
 
     def _show_inline_original(self) -> None:
         entry = self._dict or {}
-        word = self._dict_word or entry.get("word") or ""
+        query = (self._dict_word or entry.get("query") or entry.get("word") or "").strip()
         dict_id = str(entry.get("dict_id") or "").strip()
         lang = str(entry.get("lang") or self._lang or "en")
+        picker = self.cb.get("dict_raw_word")
+        if picker is not None:
+            raw_word = str(picker(entry, query) or "").strip()
+        else:
+            raw_word = str(entry.get("matched") or entry.get("word") or query).strip()
+        if not raw_word:
+            self._inline_fallback("原版里没有这个词条，已回退精简")
+            return
         port, token, running = self._dict_server_info()
         if not running or not port:
             self._inline_fallback("原版不可用：本地词典服务未启动")
@@ -337,7 +345,7 @@ class DictViewMixin:
         if not host.ensure():
             self._inline_fallback(f"原版不可用：{host.error or 'WebView2 初始化失败'}")
             return
-        url = view_url(port, token, word, lang=lang, dict_id=dict_id)
+        url = view_url(port, token, raw_word, lang=lang, dict_id=dict_id)
         if not host.load_url(url):
             self._inline_fallback(f"原版不可用：{host.error or '加载失败'}")
             return
@@ -365,7 +373,9 @@ class DictViewMixin:
         self._style_dict_tabs("")
         self._update_dict_view_buttons()
         if getattr(self, "_dict_view_notice", None) is not None:
-            self._dict_view_notice.configure(text="")
+            self._dict_view_notice.configure(
+                text="" if raw_word == query else f"{query} → {raw_word}"
+            )
         try:
             self.win.update_idletasks()
             self._place()

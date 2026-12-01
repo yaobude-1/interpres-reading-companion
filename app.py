@@ -28,6 +28,7 @@ from rc import capture
 from rc.bubble import Bubble, QuickButton
 from rc.clipboard_watch import ClipboardWatcher
 from rc.config import Config
+from rc.dict_view_controller import raw_word_candidates
 from rc.hotkey import HotkeyWatcher
 from rc.instance import SingleInstance
 from rc.ocr import OcrUnavailable, clean_text as clean_ocr_text, recognize_image
@@ -128,6 +129,7 @@ class Application(PanelMixin, FlowMixin, MediaMixin):
                 "dict_lookup": self._dict_jump,
                 "show_entry": self.show_entry_html,
                 "dict_server": self._dict_server_info,
+                "dict_raw_word": self._dict_raw_word,
                 "fuzzy": lambda w, lang="": self.service.fuzzy_lookup(w, lang or None, 12),
             },
         )
@@ -607,6 +609,23 @@ class Application(PanelMixin, FlowMixin, MediaMixin):
                 log.debug("按需启动词典服务失败: %s", exc)
         running = bool(api is not None and api.running)
         return port, token, running
+
+    def _dict_raw_word(self, entry: dict, query: str) -> str:
+        """原版页面应请求的词典词头：优先词典命中的 headword，而不是输入词。"""
+        dict_id = str(entry.get("dict_id") or "").strip()
+        lang = str(entry.get("lang") or "").strip()
+        for candidate in raw_word_candidates(entry, query):
+            try:
+                found = (
+                    self.service.dicts.raw_entry_by_id(dict_id, candidate)
+                    if dict_id
+                    else self.service.dicts.raw_entry(lang, candidate)
+                )
+                if found:
+                    return candidate
+            except Exception as exc:  # noqa: BLE001 - 检查失败就当没有
+                log.debug("检查原版词条失败 %s: %s", candidate, exc)
+        return ""
 
     def _release_idle_dicts(self) -> None:
         try:
