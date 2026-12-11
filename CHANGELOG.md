@@ -3,6 +3,45 @@
 User-visible changes per release. Engineering-only work is summarised briefly too,
 so the repository history is not the only record of what changed.
 
+## 1.0.9 — 2026-12-11
+
+### Added
+- High-DPI support: DPI awareness is now declared before any Tk window exists,
+  so fonts follow the display scale (9 pt is 31 px at 200 % instead of 17 px).
+  Window sizes and the saved panel geometry scale with the DPI. A new
+  Settings → 外观 → 界面缩放 option (follow system / 100 / 125 / 150 / 200 %)
+  can override the system scale; a restart applies it.
+- Crash capture: a fatal interpreter error now writes the Python traceback and
+  the fatal message to `~/.reading-companion/crash.log`.
+
+### Changed
+- The dictionary search box loses keyboard focus when you click elsewhere or
+  switch tabs, and clicking it again restores the caret.
+- Enter in the dictionary search box looks the word up directly; the 查 button
+  is no longer required.
+- The suggestion dropdown is embedded in the panel instead of a floating
+  window, and refreshing it no longer pushes the page up and down.
+- The lemma/morphology bar stays visible in the 原版 view; the 释义/时态 tabs
+  only appear in 精简. The clipboard popup uses the same layout.
+- The default Anki card no longer shows the book/language line.
+- Closing the app exits promptly after cleanup, so relaunching immediately no
+  longer shows "already running"; if the old instance is still shutting down,
+  the launcher waits for the lock instead of warning.
+
+### Fixed
+- French dictionaries using the refined Oxford-Hachette layout: single-POS
+  entries such as `vers` were kept as one blob containing the whole usage note.
+  They are now split into their numbered senses with all examples, including
+  phrase-pattern examples (`i.ohd-pattern`). Multi-POS entries are unchanged.
+- Anki sync for those entries now shows every sense instead of the intro note.
+- The clipboard popup's 原版 view requested the input word instead of the
+  matched headword (`grea` vs `gréer`) and showed “dictionary entry not found”;
+  it now resolves the headword like the panel.
+- WebView2 focus/lookup callbacks are queued on the Tk pump instead of calling
+  Tcl from .NET, removing a possible interpreter abort.
+- The suggestion list no longer hides and re-shows itself while a lookup is
+  running.
+
 ## 1.0.8 — 2026-11-24
 
 ### Added
