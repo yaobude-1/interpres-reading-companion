@@ -18,6 +18,8 @@ from pathlib import Path
 import tkinter as tk
 from urllib.parse import unquote
 
+from .theme import geometry as theme_geometry
+
 log = logging.getLogger("rc")
 
 EDGE_CANDIDATES = [
@@ -152,7 +154,7 @@ class EntryViewer:
         self.win.withdraw()
         self.win.title("原版条目")
         self.win.configure(bg="#12141a")
-        self.win.geometry("640x780+120+80")
+        self.win.geometry(theme_geometry("640x780+120+80"))
         self.win.protocol("WM_DELETE_WINDOW", self.close)
         self.frame = tk.Frame(self.win, bg="#12141a")
         self.frame.pack(fill="both", expand=True)

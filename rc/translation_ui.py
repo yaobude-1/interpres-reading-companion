@@ -10,6 +10,7 @@ from tkinter import messagebox, ttk
 
 from .popup import ACCENT, BG, DIM, FONT_FAMILY, MUTED, PANEL, TEXT
 from .theme import ON_ACCENT
+from .theme import geometry as theme_geometry, px as theme_px
 
 log = logging.getLogger("rc")
 
@@ -23,8 +24,8 @@ class TranslationWindow:
         self.win = tk.Toplevel(root)
         self.win.title("翻译记录")
         self.win.configure(bg=BG)
-        self.win.geometry("880x600")
-        self.win.minsize(680, 420)
+        self.win.geometry(theme_geometry("880x600"))
+        self.win.minsize(theme_px(680), theme_px(420))
         self._build()
         self.refresh()
         self._center()
@@ -32,7 +33,8 @@ class TranslationWindow:
     def _center(self) -> None:
         self.win.update_idletasks()
         sw, sh = self.win.winfo_screenwidth(), self.win.winfo_screenheight()
-        self.win.geometry(f"880x600+{max(20, (sw - 880) // 2)}+{max(20, (sh - 600) // 3)}")
+        w, h = theme_px(880), theme_px(600)
+        self.win.geometry(f"{w}x{h}+{max(20, (sw - w) // 2)}+{max(20, (sh - h) // 3)}")
 
     # ------------------------------------------------------------------ 构建
     def _build(self) -> None:
@@ -180,7 +182,7 @@ class TranslationWindow:
         win = tk.Toplevel(self.win)
         win.title(f"{row.get('book') or '翻译记录'} · {row.get('updated', '')[:16]}")
         win.configure(bg=BG)
-        win.geometry("640x560")
+        win.geometry(theme_geometry("640x560"))
         text = tk.Text(
             win, bg=PANEL, fg=TEXT, insertbackground=TEXT, relief="flat",
             font=(FONT_FAMILY, 10), wrap="word", padx=12, pady=10,

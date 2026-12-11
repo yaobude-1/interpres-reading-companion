@@ -48,9 +48,22 @@ class FakeConfig:
 def main() -> int:
     print("\n[面板几何恢复]")
 
+    from rc import theme
+
+    theme.set_ui_scale(1.0)
     panel = FakePanel()
     restore_panel_geometry(FakeConfig("900x700+10+20"), panel)
     check("恢复已保存的几何", panel.win.calls == ["900x700+10+20"], str(panel.win.calls))
+
+    theme.set_ui_scale(2.0)
+    scaled = FakePanel()
+    restore_panel_geometry(FakeConfig("900x700+10+20"), scaled)
+    check(
+        "恢复时按 DPI 放大宽高",
+        scaled.win.calls == ["1800x1400+10+20"],
+        str(scaled.win.calls),
+    )
+    theme.set_ui_scale(1.0)
 
     empty = FakePanel()
     restore_panel_geometry(FakeConfig(""), empty)

@@ -91,6 +91,8 @@ DEFAULT_CONFIG: dict = {
     # 英语同步 Anki 时用 Dict2Anki 模板（多义项 + 例句 + 音频）
     "anki_en_dict2anki": True,
     "popup_width": 560,
+    # 界面缩放：auto 跟随系统 DPI，也可以填 1.0 / 1.25 / 1.5 / 2.0（重启生效）
+    "ui_scale": "auto",
     "popup_max_height_ratio": 0.72,
     "server_port": 18777,
     "server_token": "",

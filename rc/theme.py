@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from pathlib import Path
 
 _DARK = {
@@ -104,3 +105,41 @@ SCROLL_THUMB = PALETTE["SCROLL_THUMB"]
 SCROLL_TRACK = PALETTE["SCROLL_TRACK"]
 
 FONT_FAMILY = "Microsoft YaHei UI"
+
+# 界面缩放：1.0 = 96 DPI。字号由 Tk 的 scaling 自动放大，这里负责窗口尺寸。
+# 由 app._setup_dpi() 在创建 Tk 根之后按真实 DPI 设置。
+UI_SCALE = 1.0
+
+_GEOMETRY_RE = re.compile(r"^(\d+)x(\d+)(.*)$")
+
+
+def set_ui_scale(scale: float) -> None:
+    global UI_SCALE
+    try:
+        value = float(scale)
+    except (TypeError, ValueError):
+        value = 1.0
+    UI_SCALE = max(0.75, min(3.0, value))
+
+
+def px(value: float) -> int:
+    """逻辑像素 → 当前屏幕像素。"""
+    return max(1, int(round(float(value) * UI_SCALE)))
+
+
+def geometry(spec: str) -> str:
+    """把 '640x880+120+80' 的宽高按缩放放大，偏移量保持不动。"""
+    match = _GEOMETRY_RE.match(str(spec or ""))
+    if not match:
+        return spec
+    return f"{px(int(match.group(1)))}x{px(int(match.group(2)))}{match.group(3)}"
+
+
+def logical_geometry(spec: str) -> str:
+    """把窗口实际几何（物理像素）换回逻辑尺寸，便于存配置、换 DPI 后复用。"""
+    match = _GEOMETRY_RE.match(str(spec or ""))
+    if not match:
+        return spec
+    width = max(1, int(round(int(match.group(1)) / UI_SCALE)))
+    height = max(1, int(round(int(match.group(2)) / UI_SCALE)))
+    return f"{width}x{height}{match.group(3)}"

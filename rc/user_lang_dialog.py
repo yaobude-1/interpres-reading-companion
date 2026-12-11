@@ -12,6 +12,7 @@ from tkinter import filedialog, messagebox, ttk
 from .i18n import lang_display_name
 from .popup import ACCENT, BG, DIM, FONT_FAMILY, GREEN, MUTED, PANEL, PANEL_ALT, RED, TEXT
 from .theme import BORDER_SOFT, ON_ACCENT
+from .theme import geometry as theme_geometry
 from .uiutil import bind_defocus
 
 
@@ -30,7 +31,7 @@ class UserLangDialog:
         self.win = tk.Toplevel(root)
         self.win.title("词形与变位表")
         self.win.configure(bg=BG)
-        self.win.geometry("800x700")
+        self.win.geometry(theme_geometry("800x700"))
         self.win.attributes("-topmost", True)
         self._build()
         self._set_initial_lang()
@@ -433,7 +434,7 @@ class UserLangDialog:
         progress = tk.Toplevel(self.win)
         progress.title(title)
         progress.configure(bg=BG)
-        progress.geometry("460x140")
+        progress.geometry(theme_geometry("460x140"))
         progress.transient(self.win)
         progress.attributes("-topmost", True)
         progress.grab_set()
@@ -537,7 +538,7 @@ class ExtractFormsDialog:
         self.win = tk.Toplevel(parent.win)
         self.win.title("从词典提取变形")
         self.win.configure(bg=BG)
-        self.win.geometry("580x520")
+        self.win.geometry(theme_geometry("580x520"))
         self.win.transient(parent.win)
         self.win.attributes("-topmost", True)
         self.win.grab_set()
@@ -616,7 +617,7 @@ class BulkExtractDialog:
         self.win = tk.Toplevel(parent.win)
         self.win.title("批量提取整本词典")
         self.win.configure(bg=BG)
-        self.win.geometry("620x380")
+        self.win.geometry(theme_geometry("620x380"))
         self.win.transient(parent.win)
         self.win.attributes("-topmost", True)
         self.win.grab_set()

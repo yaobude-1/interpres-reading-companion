@@ -21,6 +21,7 @@ from .theme import (
     SCROLL_TRACK,
     SIDEBAR,
 )
+from .theme import geometry as theme_geometry, px as theme_px
 
 log = logging.getLogger("rc")
 
@@ -63,8 +64,8 @@ class SettingsWindow(SettingsPagesMixin, SettingsActionsMixin):
         self.win.withdraw()
         self.win.title("Interpres · 设置")
         self.win.configure(bg=BG)
-        self.win.geometry("640x720")
-        self.win.minsize(560, 560)
+        self.win.geometry(theme_geometry("640x720"))
+        self.win.minsize(theme_px(560), theme_px(560))
         self.win.attributes("-topmost", True)
         self.win.protocol("WM_DELETE_WINDOW", self.close)
         self._build()
@@ -157,8 +158,8 @@ class SettingsWindow(SettingsPagesMixin, SettingsActionsMixin):
 
     def _build(self) -> None:
         self._setup_ttk()
-        self.win.geometry("920x720")
-        self.win.minsize(820, 600)
+        self.win.geometry(theme_geometry("920x720"))
+        self.win.minsize(theme_px(820), theme_px(600))
 
         main = tk.Frame(self.win, bg=BG)
         main.pack(fill="both", expand=True)

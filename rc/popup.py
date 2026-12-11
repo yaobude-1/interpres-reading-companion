@@ -60,10 +60,7 @@ class PopupWindow(DictViewMixin, ChatViewMixin, ResultViewMixin):
         self._chat_final = False
         self.chat_input: tk.Text | None = None
 
-        try:
-            self.scale = max(1.0, float(root.winfo_fpixels("1i")) / 96.0)
-        except Exception:
-            self.scale = 1.0
+        self.scale = self._theme_scale()
         self.width = int(int(config.get("popup_width", 560)) * self.scale)
         self.max_ratio = float(config.get("popup_max_height_ratio", 0.72))
         fixed_h = int(config.get("popup_height", 0) or 0)
@@ -251,6 +248,15 @@ class PopupWindow(DictViewMixin, ChatViewMixin, ResultViewMixin):
 
     def _screen(self) -> tuple[int, int]:
         return self.win.winfo_screenwidth(), self.win.winfo_screenheight()
+
+    @staticmethod
+    def _theme_scale() -> float:
+        from . import theme
+
+        try:
+            return max(1.0, float(theme.UI_SCALE))
+        except (TypeError, ValueError):
+            return 1.0
 
     def _place(self) -> None:
         self.win.update_idletasks()
@@ -532,6 +538,7 @@ class PopupWindow(DictViewMixin, ChatViewMixin, ResultViewMixin):
 
     def apply_config(self) -> None:
         """设置页保存后重新套用尺寸（必须乘 DPI 缩放）。"""
+        self.scale = self._theme_scale()
         self.width = int(int(self.config.get("popup_width", 560)) * self.scale)
         self.max_ratio = float(self.config.get("popup_max_height_ratio", 0.72))
         fixed_h = int(self.config.get("popup_height", 0) or 0)

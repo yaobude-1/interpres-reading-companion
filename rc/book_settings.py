@@ -10,6 +10,7 @@ import tkinter as tk
 
 from .popup import ACCENT, BG, DIM, FONT_FAMILY, MUTED, PANEL, TEXT
 from .theme import ON_ACCENT
+from .theme import px as theme_px
 
 
 class BookFilterSettings:
@@ -74,8 +75,8 @@ class BookFilterSettings:
         self._button(buttons, "清空", self._clear).pack(side="left")
 
         self.win.update_idletasks()
-        width = max(self.win.winfo_reqwidth(), 460)
-        height = max(self.win.winfo_reqheight(), 320)
+        width = max(self.win.winfo_reqwidth(), theme_px(460))
+        height = max(self.win.winfo_reqheight(), theme_px(320))
         self.win.geometry(
             f"{width}x{height}+{max(20, (self.win.winfo_screenwidth() - width) // 2)}+120"
         )

@@ -8,6 +8,7 @@ from tkinter import messagebox
 from .i18n import tr
 from .popup import ACCENT, BG, DIM, FONT_FAMILY, PANEL, TEXT
 from .theme import ON_ACCENT
+from .theme import px as theme_px
 
 
 class VocabBooksMixin:
@@ -195,8 +196,8 @@ class BookDialog:
         self.win.update_idletasks()
         parent_x = parent.winfo_rootx()
         parent_y = parent.winfo_rooty()
-        width = max(self.win.winfo_reqwidth(), 400)
-        height = max(self.win.winfo_reqheight(), 300)
+        width = max(self.win.winfo_reqwidth(), theme_px(400))
+        height = max(self.win.winfo_reqheight(), theme_px(300))
         self.win.geometry(
             f"{width}x{height}+{parent_x + 80}+{parent_y + 80}"
         )

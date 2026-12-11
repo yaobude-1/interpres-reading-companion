@@ -16,6 +16,7 @@ from .index_paths import sidecar
 from .popup import ACCENT, BG, DIM, FONT_FAMILY, GREEN, MUTED, PANEL, PANEL_ALT, RED, TEXT
 from .textutil import display
 from .theme import BORDER_SOFT, ON_ACCENT
+from .theme import geometry as theme_geometry
 from .uiutil import bind_defocus
 
 log = logging.getLogger("rc")
@@ -49,7 +50,7 @@ class DictionarySettings:
         self.win = tk.Toplevel(root)
         self.win.title("本地词典设置")
         self.win.configure(bg=BG)
-        self.win.geometry("820x680")
+        self.win.geometry(theme_geometry("820x680"))
         self.win.attributes("-topmost", True)
         self._build()
         bind_defocus(self.win)
@@ -578,7 +579,7 @@ class DictionarySettings:
         dialog = tk.Toplevel(self.win)
         dialog.title("加入语言组")
         dialog.configure(bg=BG)
-        dialog.geometry("440x360")
+        dialog.geometry(theme_geometry("440x360"))
         dialog.attributes("-topmost", True)
         tk.Label(
             dialog, text="选择这些词典要加入的语言组", bg=BG, fg=TEXT,
@@ -622,7 +623,7 @@ class DictionarySettings:
         dialog = tk.Toplevel(self.win)
         dialog.title("从词典库添加")
         dialog.configure(bg=BG)
-        dialog.geometry("520x420")
+        dialog.geometry(theme_geometry("520x420"))
         dialog.attributes("-topmost", True)
         tk.Label(
             dialog, text="勾选要加入该语言组的词典", bg=BG, fg=TEXT,

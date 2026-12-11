@@ -7,6 +7,7 @@ from tkinter import messagebox, simpledialog, ttk
 
 from .popup import ACCENT, BG, DIM, FONT_FAMILY, MUTED, PANEL, TEXT
 from .theme import ON_ACCENT
+from .theme import geometry as theme_geometry, px as theme_px
 
 
 class ChatHistoryWindow:
@@ -20,8 +21,8 @@ class ChatHistoryWindow:
         self.win = tk.Toplevel(root)
         self.win.title("对话记录")
         self.win.configure(bg=BG)
-        self.win.geometry("820x560")
-        self.win.minsize(640, 420)
+        self.win.geometry(theme_geometry("820x560"))
+        self.win.minsize(theme_px(640), theme_px(420))
         self.win.attributes("-topmost", True)
         self.win.after(100, lambda: self.win.attributes("-topmost", False))
         self._build()
@@ -31,7 +32,8 @@ class ChatHistoryWindow:
     def _center(self) -> None:
         self.win.update_idletasks()
         sw, sh = self.win.winfo_screenwidth(), self.win.winfo_screenheight()
-        self.win.geometry(f"820x560+{max(20, (sw - 820) // 2)}+{max(20, (sh - 560) // 3)}")
+        w, h = theme_px(820), theme_px(560)
+        self.win.geometry(f"{w}x{h}+{max(20, (sw - w) // 2)}+{max(20, (sh - h) // 3)}")
 
     # ------------------------------------------------------------------ 构建
     def _build(self) -> None:
@@ -184,7 +186,7 @@ class ChatHistoryWindow:
         win = tk.Toplevel(self.win)
         win.title(f"{conv.get('book') or ''} · {conv.get('created', '')[:16]}")
         win.configure(bg=BG)
-        win.geometry("620x520")
+        win.geometry(theme_geometry("620x520"))
         text = tk.Text(
             win, bg=PANEL, fg=TEXT, insertbackground=TEXT, relief="flat",
             font=(FONT_FAMILY, 10), wrap="word", padx=12, pady=10,

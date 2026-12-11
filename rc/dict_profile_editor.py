@@ -10,6 +10,7 @@ from pathlib import Path
 from .dict_profiles import template
 from .popup import ACCENT, BG, DIM, FONT_FAMILY, GREEN, MUTED, PANEL, RED, TEXT
 from .theme import ON_ACCENT
+from .theme import geometry as theme_geometry
 
 
 class DictProfileEditor:
@@ -23,7 +24,7 @@ class DictProfileEditor:
         self.win = tk.Toplevel(root)
         self.win.title("词典映射（高级）")
         self.win.configure(bg=BG)
-        self.win.geometry("780x600")
+        self.win.geometry(theme_geometry("780x600"))
         self.win.transient(root)
         self.win.grab_set()
 

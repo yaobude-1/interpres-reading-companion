@@ -7,6 +7,7 @@ from tkinter import messagebox, ttk
 
 from .i18n import lang_display_name, tr
 from .theme import ACCENT, BG, FONT_FAMILY, MUTED, PANEL, PANEL_ALT, TEXT
+from .theme import geometry as theme_geometry
 
 
 def lookup_time(value: str) -> str:
@@ -25,7 +26,7 @@ class LookupHistoryWindow:
         self.lang_codes: dict[str, str] = {tr("全部语言"): ""}
         self.win = tk.Toplevel(root)
         self.win.title("查词历史")
-        self.win.geometry("740x640")
+        self.win.geometry(theme_geometry("740x640"))
         self.win.configure(bg=BG)
         self.win.transient(root)
         self.win.bind("<Escape>", lambda _e: self.close())

@@ -19,6 +19,7 @@ from .theme import (
     BORDER_SOFT,
     ON_ACCENT,
 )
+from .theme import geometry as theme_geometry, px as theme_px
 from .uiutil import bind_defocus
 
 
@@ -33,7 +34,7 @@ class SelectionSettings:
         self.win = tk.Toplevel(root)
         self.win.title(tr("复制查词设置"))
         self.win.configure(bg=BG)
-        self.win.geometry("640x560")
+        self.win.geometry(theme_geometry("640x560"))
         self.win.attributes("-topmost", True)
         self._build()
         bind_defocus(self.win)
@@ -130,7 +131,7 @@ class SelectionSettings:
         self.win.update_idletasks()
         need_h = self.win.winfo_reqheight()
         _sw, sh = self.win.winfo_screenwidth(), self.win.winfo_screenheight()
-        self.win.geometry(f"640x{min(need_h, sh - 80)}")
+        self.win.geometry(f"{theme_px(640)}x{min(need_h, sh - theme_px(80))}")
 
     def _section(self, parent, text: str) -> None:
         tk.Label(

@@ -13,6 +13,7 @@ import tkinter as tk
 from tkinter import ttk
 
 from . import textutil
+from . import theme
 from .panel_chat import PanelChatMixin
 from .panel_dict import PanelDictMixin
 from .panel_suggest import PanelSuggestMixin
@@ -51,7 +52,7 @@ class MainPanel(
 
         self.win.title(f"Interpres {_ver}")
         self.win.configure(bg=BG)
-        self.win.geometry("640x880")
+        self.win.geometry(theme.geometry("640x880"))
         style = ttk.Style(self.win)
         try:
             style.theme_use("clam")
@@ -82,7 +83,7 @@ class MainPanel(
                 relief="flat",
             )
             style.map(_bar, background=[("active", ACCENT)])
-        self.win.minsize(520, 700)
+        self.win.minsize(theme.px(520), theme.px(700))
         self.win.protocol("WM_DELETE_WINDOW", self._on_close)
         self.win.bind("<Escape>", lambda _e: self._on_close())
         self.win.bind("<Destroy>", self._on_panel_destroy, add="+")

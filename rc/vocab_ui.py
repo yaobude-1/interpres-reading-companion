@@ -7,6 +7,7 @@ from tkinter import messagebox, ttk
 
 from .popup import ACCENT, BG, DIM, FONT_FAMILY, MUTED, PANEL, TEXT
 from .theme import ON_ACCENT
+from .theme import geometry as theme_geometry, px as theme_px
 
 
 class VocabWindow:
@@ -20,8 +21,8 @@ class VocabWindow:
         self.win = tk.Toplevel(root)
         self.win.title("生词本")
         self.win.configure(bg=BG)
-        self.win.geometry("880x620")
-        self.win.minsize(680, 440)
+        self.win.geometry(theme_geometry("880x620"))
+        self.win.minsize(theme_px(680), theme_px(440))
         self.win.attributes("-topmost", True)
         self.win.after(100, lambda: self.win.attributes("-topmost", False))
         self._build()
@@ -30,8 +31,8 @@ class VocabWindow:
 
     def _center(self) -> None:
         self.win.update_idletasks()
-        w = self.win.winfo_width() or 880
-        h = self.win.winfo_height() or 620
+        w = self.win.winfo_width() or theme_px(880)
+        h = self.win.winfo_height() or theme_px(620)
         sw, sh = self.win.winfo_screenwidth(), self.win.winfo_screenheight()
         self.win.geometry(f"{w}x{h}+{(sw - w) // 2}+{max(20, (sh - h) // 3)}")
 

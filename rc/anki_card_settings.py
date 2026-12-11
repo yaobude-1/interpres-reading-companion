@@ -16,6 +16,7 @@ from .anki import (
 )
 from .popup import ACCENT, BG, DIM, FONT_FAMILY, GREEN, MUTED, PANEL, RED, TEXT
 from .theme import BORDER_SOFT, ON_ACCENT, SCROLL_THUMB, SCROLL_TRACK
+from .theme import geometry as theme_geometry, px as theme_px
 
 
 class AnkiCardSettings:
@@ -32,8 +33,8 @@ class AnkiCardSettings:
         self.win = tk.Toplevel(root)
         self.win.title("Anki 卡片设置")
         self.win.configure(bg=BG)
-        self.win.geometry("860x720")
-        self.win.minsize(760, 600)
+        self.win.geometry(theme_geometry("860x720"))
+        self.win.minsize(theme_px(760), theme_px(600))
         self.win.transient(root)
         self.win.grab_set()
 

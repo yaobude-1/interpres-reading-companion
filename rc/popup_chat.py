@@ -16,6 +16,7 @@ from .theme import (
     TEXT,
 )
 from .theme import ON_ACCENT
+from .theme import geometry as theme_geometry
 
 
 class ChatViewMixin:
@@ -182,7 +183,7 @@ class ChatViewMixin:
         win.transient(self.win)
         x = self.win.winfo_rootx() + 30
         y = self.win.winfo_rooty() + 30
-        win.geometry(f"480x300+{x}+{y}")
+        win.geometry(theme_geometry(f"480x300+{x}+{y}"))
         tk.Label(
             win,
             text="粘贴选中文字前后的句子或段落；AI 下次回答会参考它。",

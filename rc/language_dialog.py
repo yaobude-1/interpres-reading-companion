@@ -11,6 +11,7 @@ from . import i18n
 from .i18n import tr
 from .popup import ACCENT, BG, DIM, FONT_FAMILY, PANEL, TEXT
 from .theme import BORDER_SOFT, ON_ACCENT
+from .theme import px as theme_px
 
 
 def _label_width() -> int:
@@ -209,8 +210,8 @@ class LanguageDialog:
         self.win.update_idletasks()
         parent_x = parent.winfo_rootx()
         parent_y = parent.winfo_rooty()
-        width = max(self.win.winfo_reqwidth(), 400)
-        height = max(self.win.winfo_reqheight(), 340)
+        width = max(self.win.winfo_reqwidth(), theme_px(400))
+        height = max(self.win.winfo_reqheight(), theme_px(340))
         self.win.geometry(f"{width}x{height}+{parent_x + 120}+{parent_y + 100}")
 
 
@@ -365,6 +366,6 @@ class ConfirmDeleteDialog:
         self.win.update_idletasks()
         parent_x = parent.winfo_rootx()
         parent_y = parent.winfo_rooty()
-        width = max(self.win.winfo_reqwidth(), 380)
-        height = max(self.win.winfo_reqheight(), 180)
+        width = max(self.win.winfo_reqwidth(), theme_px(380))
+        height = max(self.win.winfo_reqheight(), theme_px(180))
         self.win.geometry(f"{width}x{height}+{parent_x + 140}+{parent_y + 110}")

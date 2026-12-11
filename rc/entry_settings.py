@@ -11,6 +11,7 @@ import tkinter as tk
 from .entryhtml import DEFAULT_COLORS
 from .popup import ACCENT, BG, DIM, FONT_FAMILY, MUTED, PANEL, TEXT
 from .theme import ON_ACCENT
+from .theme import px as theme_px
 
 COLOR_ROWS = [
     ("sense", "义项号"),
@@ -162,11 +163,11 @@ class EntryColorSettings:
         self._button(buttons, "恢复默认", self._reset).pack(side="left")
 
         self.win.update_idletasks()
-        width = 420
+        width = theme_px(420)
         height = self.win.winfo_reqheight()
         sw = self.win.winfo_screenwidth()
         sh = self.win.winfo_screenheight()
-        self.win.geometry(f"{width}x{min(height, sh - 80)}+{max(20, (sw - width) // 2)}+60")
+        self.win.geometry(f"{width}x{min(height, sh - theme_px(80))}+{max(20, (sw - width) // 2)}+60")
 
     # ------------------------------------------------------------------ 控件
     def _button(self, parent, text, command, primary=False) -> tk.Label:

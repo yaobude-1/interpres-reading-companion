@@ -47,6 +47,19 @@ from app_panel import PanelMixin
 log = logging.getLogger("rc")
 
 
+def _enable_dpi_awareness() -> None:
+    """必须在创建任何 Tk 窗口之前调用；否则 Tk 按 96 DPI 初始化，字号永远不随 DPI 变。"""
+    try:
+        ctypes.windll.shcore.SetProcessDpiAwareness(1)
+        return
+    except Exception:  # noqa: BLE001 - 旧系统没有 shcore，回退到 user32
+        log.debug("SetProcessDpiAwareness 失败", exc_info=True)
+    try:
+        ctypes.windll.user32.SetProcessDPIAware()
+    except (OSError, AttributeError) as exc:  # noqa: BLE001 - DPI API 不可用时忽略
+        log.debug("SetProcessDPIAware 失败: %s", exc)
+
+
 def restore_panel_geometry(config, panel) -> None:
     """把上次保存的主面板尺寸/位置套回去。
 
@@ -56,13 +69,16 @@ def restore_panel_geometry(config, panel) -> None:
     try:
         geometry = str(config.get("panel_geometry") or "")
         if geometry:
-            panel.win.geometry(geometry)
+            from rc import theme
+
+            panel.win.geometry(theme.geometry(geometry))
     except Exception:
         log.debug("恢复面板几何失败", exc_info=True)
 
 
 class Application(PanelMixin, FlowMixin, MediaMixin):
     def __init__(self, config: Config, *, enable_hotkeys: bool = True, silent: bool = False) -> None:
+        _enable_dpi_awareness()
         self.config = config
         self.silent = silent
         try:
@@ -230,18 +246,27 @@ class Application(PanelMixin, FlowMixin, MediaMixin):
 
     def _setup_dpi(self) -> None:
         try:
-            ctypes.windll.shcore.SetProcessDpiAwareness(1)
-        except Exception:
-            try:
-                ctypes.windll.user32.SetProcessDPIAware()
-            except (OSError, AttributeError) as exc:  # noqa: BLE001 - DPI API 不可用时忽略
-                log.debug("SetProcessDPIAware 失败: %s", exc)
-        try:
             dpi = float(self.root.winfo_fpixels("1i"))
-            if dpi > 0:
-                self.root.tk.call("tk", "scaling", dpi / 72.0)
-        except (ValueError, tk.TclError) as exc:  # noqa: BLE001 - DPI 读取失败不阻塞启动
+        except (ValueError, tk.TclError):
+            dpi = 96.0
+        system_scale = (dpi or 96.0) / 96.0
+        configured = self.config.get("ui_scale", "auto")
+        if str(configured).lower() in ("", "auto", "none"):
+            scale = system_scale
+        else:
+            try:
+                scale = float(configured)
+            except (TypeError, ValueError):
+                scale = system_scale
+        from rc import theme
+
+        theme.set_ui_scale(scale)
+        try:
+            # Tk 的 scaling 是「每磅像素数」：96 DPI 下是 96/72。
+            self.root.tk.call("tk", "scaling", 96.0 / 72.0 * scale)
+        except tk.TclError as exc:  # noqa: BLE001 - 设置失败不阻塞启动
             log.debug("设置 DPI 缩放失败: %s", exc)
+        log.info("界面缩放：DPI=%.0f 系统=%.2fx 实际=%.2fx", dpi, system_scale, scale)
 
     def _start_hotkeys(self) -> None:
         combos = {
@@ -551,7 +576,11 @@ class Application(PanelMixin, FlowMixin, MediaMixin):
         """保存窗口状态，释放单实例并启动一个新进程。"""
         try:
             if getattr(self, "panel", None) is not None:
-                self.config.data["panel_geometry"] = self.panel.win.geometry()
+                from rc import theme
+
+                self.config.data["panel_geometry"] = theme.logical_geometry(
+                    self.panel.win.geometry()
+                )
                 self.config.data["panel_tab"] = getattr(self.panel, "current_tab", "translate")
                 self.config.data["restore_panel_tab"] = True
             self.config.save()

@@ -24,6 +24,7 @@ from .theme import (
     TEXT,
 )
 from .theme import BORDER_SOFT, ON_ACCENT
+from .theme import px as theme_px
 
 
 class SettingsPagesMixin:
@@ -532,6 +533,45 @@ class SettingsPagesMixin:
         )
         accent_box.pack(side="left", padx=(0, 8))
 
+        scale_row = tk.Frame(outer, bg=PANEL)
+        scale_row.pack(fill="x", pady=(0, 6))
+        tk.Label(
+            scale_row, text="界面缩放", bg=PANEL, fg=DIM, font=(FONT_FAMILY, 9),
+            width=10, anchor="w",
+        ).pack(side="left", padx=(12, 4), pady=8)
+        self._ui_scale_choices = {
+            "跟随系统": "auto",
+            "100%": 1.0,
+            "125%": 1.25,
+            "150%": 1.5,
+            "200%": 2.0,
+        }
+        current_scale = str(self.config.get("ui_scale", "auto") or "auto")
+        current_label = next(
+            (
+                label
+                for label, value in self._ui_scale_choices.items()
+                if str(value) == current_scale
+            ),
+            "跟随系统",
+        )
+        self.var_ui_scale = tk.StringVar(value=current_label)
+        scale_box = tk.OptionMenu(
+            scale_row, self.var_ui_scale, *self._ui_scale_choices
+        )
+        scale_box.configure(
+            bg=BG, fg=TEXT, activebackground=PANEL, activeforeground=TEXT,
+            relief="flat", highlightthickness=0, font=(FONT_FAMILY, 9),
+            width=8, anchor="w",
+        )
+        scale_box["menu"].configure(
+            bg=PANEL, fg=TEXT, activebackground=ACCENT, activeforeground=ON_ACCENT
+        )
+        scale_box.pack(side="left", padx=(0, 8))
+        tk.Label(
+            scale_row, text="重启后生效", bg=PANEL, fg=DIM, font=(FONT_FAMILY, 8)
+        ).pack(side="left")
+
         self._section(outer, "浮窗")
         self.var_popup_width = tk.StringVar(
             value=str(self.config.get("popup_width", 560))
@@ -776,8 +816,9 @@ class SettingsPagesMixin:
         # 窗口高度按内容自适应，并居中，避免超出屏幕把底部按钮挤出去
         self.win.update_idletasks()
         sw, sh = self.win.winfo_screenwidth(), self.win.winfo_screenheight()
-        height = min(900, sh - 90)
-        x = max(20, (sw - 660) // 2)
+        width = theme_px(660)
+        height = min(theme_px(900), sh - theme_px(90))
+        x = max(20, (sw - width) // 2)
         y = max(20, (sh - height) // 2)
-        self.win.geometry(f"660x{height}+{x}+{y}")
+        self.win.geometry(f"{width}x{height}+{x}+{y}")
     # ------------------------------------------------------------------ 语言表

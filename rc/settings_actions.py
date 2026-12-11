@@ -44,6 +44,7 @@ class SettingsActionsMixin:
 
     def save(self) -> None:
         before = dict(self.config.get("appearance") or {})
+        before_scale = str(self.config.get("ui_scale", "auto"))
         try:
             self._apply_to_config(save=True)
         except ValueError as exc:
@@ -55,11 +56,12 @@ class SettingsActionsMixin:
         theme_changed = (
             before.get("theme") != after.get("theme")
             or before.get("accent") != after.get("accent")
+            or before_scale != str(self.config.get("ui_scale", "auto"))
         )
         if theme_changed and self.on_restart:
             if messagebox.askyesno(
                 "重启生效",
-                "主题/强调色已保存，需要重启才能应用。现在重启吗？",
+                "主题/强调色/界面缩放已保存，需要重启才能应用。现在重启吗？",
                 parent=self.win,
             ):
                 self.on_restart()
@@ -166,6 +168,10 @@ class SettingsActionsMixin:
                     appearance["accent"] = self._accent_keys.get(
                         self.var_accent_label.get(), "blue"
                     )
+            if hasattr(self, "var_ui_scale"):
+                self.config.data["ui_scale"] = self._ui_scale_choices.get(
+                    self.var_ui_scale.get(), "auto"
+                )
             if hasattr(self, "var_popup_opacity"):
                 appearance["popup_opacity"] = round(
                     float(self.var_popup_opacity.get()), 2
@@ -222,6 +228,7 @@ class SettingsActionsMixin:
             "quit": bool(self.var_quit_on_close.get()),
             "audio": self.var_audio_source.get(),
             "dict_view": getattr(self, "var_dict_view", tk.StringVar(value="精简释义优先")).get(),
+            "ui_scale": getattr(self, "var_ui_scale", tk.StringVar(value="跟随系统")).get(),
             "stream": self.var_stream_speed.get().strip(),
             "chat": self.var_chat_passage.get().strip(),
             "lang_lock": bool(getattr(self, "var_lang_delete_lock", tk.BooleanVar(value=True)).get()),

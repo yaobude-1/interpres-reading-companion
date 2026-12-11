@@ -7,6 +7,7 @@ import tkinter as tk
 from tkinter import messagebox
 
 from .theme import BG
+from .theme import geometry as theme_geometry
 
 log = logging.getLogger("rc")
 
@@ -18,7 +19,7 @@ class WebViewEntryWindow:
         self.win = tk.Toplevel(root)
         self.win.title(title)
         self.win.configure(bg=BG)
-        self.win.geometry("900x800")
+        self.win.geometry(theme_geometry("900x800"))
         self.win.attributes("-topmost", True)
         self.frame = tk.Frame(self.win, bg=BG)
         self.frame.pack(fill="both", expand=True)
