@@ -41,6 +41,9 @@ so the repository history is not the only record of what changed.
   Tcl from .NET, removing a possible interpreter abort.
 - The suggestion list no longer hides and re-shows itself while a lookup is
   running.
+- Minimum window sizes are capped to 65 % of the screen, so the panel can still
+  be shortened on a 1080p display at 150 % instead of being pinned by the
+  scaled minimum (700 → 1049 px against a 1050 px limit).
 
 ## 1.0.8 — 2026-11-24
 
