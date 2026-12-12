@@ -8,6 +8,7 @@ from tkinter import messagebox, ttk
 from .popup import ACCENT, BG, DIM, FONT_FAMILY, MUTED, PANEL, TEXT
 from .theme import ON_ACCENT
 from .theme import geometry as theme_geometry, px as theme_px
+from .theme import min_size as theme_min_size
 
 
 class VocabWindow:
@@ -22,7 +23,7 @@ class VocabWindow:
         self.win.title("生词本")
         self.win.configure(bg=BG)
         self.win.geometry(theme_geometry("880x620"))
-        self.win.minsize(theme_px(680), theme_px(440))
+        self.win.minsize(*theme_min_size(self.win, 680, 440))
         self.win.attributes("-topmost", True)
         self.win.after(100, lambda: self.win.attributes("-topmost", False))
         self._build()

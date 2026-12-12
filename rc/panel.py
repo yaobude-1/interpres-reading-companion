@@ -83,7 +83,7 @@ class MainPanel(
                 relief="flat",
             )
             style.map(_bar, background=[("active", ACCENT)])
-        self.win.minsize(theme.px(520), theme.px(700))
+        self.win.minsize(*theme.min_size(self.win, 520, 700))
         self.win.protocol("WM_DELETE_WINDOW", self._on_close)
         self.win.bind("<Escape>", lambda _e: self._on_close())
         self.win.bind("<Destroy>", self._on_panel_destroy, add="+")

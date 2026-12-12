@@ -11,6 +11,7 @@ from tkinter import messagebox, ttk
 from .popup import ACCENT, BG, DIM, FONT_FAMILY, MUTED, PANEL, TEXT
 from .theme import ON_ACCENT
 from .theme import geometry as theme_geometry, px as theme_px
+from .theme import min_size as theme_min_size
 
 log = logging.getLogger("rc")
 
@@ -25,7 +26,7 @@ class TranslationWindow:
         self.win.title("翻译记录")
         self.win.configure(bg=BG)
         self.win.geometry(theme_geometry("880x600"))
-        self.win.minsize(theme_px(680), theme_px(420))
+        self.win.minsize(*theme_min_size(self.win, 680, 420))
         self._build()
         self.refresh()
         self._center()

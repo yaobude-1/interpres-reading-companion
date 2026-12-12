@@ -143,3 +143,19 @@ def logical_geometry(spec: str) -> str:
     width = max(1, int(round(int(match.group(1)) / UI_SCALE)))
     height = max(1, int(round(int(match.group(2)) / UI_SCALE)))
     return f"{width}x{height}{match.group(3)}"
+
+
+def min_size(window, width: float, height: float) -> tuple[int, int]:
+    """按 DPI 放大最小尺寸；但不能超过屏幕的 65%，否则窗口会被钉死拖不动。"""
+    try:
+        screen_w = int(window.winfo_screenwidth())
+        screen_h = int(window.winfo_screenheight())
+    except Exception:  # noqa: BLE001 - 取不到屏幕信息时按普通缩放处理
+        screen_w = screen_h = 0
+    w = px(width)
+    h = px(height)
+    if screen_w > 0:
+        w = min(w, max(320, int(screen_w * 0.65)))
+    if screen_h > 0:
+        h = min(h, max(280, int(screen_h * 0.65)))
+    return w, h

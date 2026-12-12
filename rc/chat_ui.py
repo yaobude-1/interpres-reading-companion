@@ -8,6 +8,7 @@ from tkinter import messagebox, simpledialog, ttk
 from .popup import ACCENT, BG, DIM, FONT_FAMILY, MUTED, PANEL, TEXT
 from .theme import ON_ACCENT
 from .theme import geometry as theme_geometry, px as theme_px
+from .theme import min_size as theme_min_size
 
 
 class ChatHistoryWindow:
@@ -22,7 +23,7 @@ class ChatHistoryWindow:
         self.win.title("对话记录")
         self.win.configure(bg=BG)
         self.win.geometry(theme_geometry("820x560"))
-        self.win.minsize(theme_px(640), theme_px(420))
+        self.win.minsize(*theme_min_size(self.win, 640, 420))
         self.win.attributes("-topmost", True)
         self.win.after(100, lambda: self.win.attributes("-topmost", False))
         self._build()

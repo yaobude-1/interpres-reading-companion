@@ -49,6 +49,37 @@ def main() -> int:
     theme.set_ui_scale(0.1)
     check("下限 0.75x", theme.UI_SCALE == 0.75, str(theme.UI_SCALE))
 
+    print("\n[最小尺寸不超过屏幕]")
+    class FakeWin:
+        def __init__(self, width: int, height: int) -> None:
+            self._width = width
+            self._height = height
+
+        def winfo_screenwidth(self) -> int:
+            return self._width
+
+        def winfo_screenheight(self) -> int:
+            return self._height
+
+    theme.set_ui_scale(1.5)
+    check(
+        "1920x1080 下最小高度不被顶死",
+        theme.min_size(FakeWin(1920, 1080), 520, 700) == (780, 702),
+        str(theme.min_size(FakeWin(1920, 1080), 520, 700)),
+    )
+    theme.set_ui_scale(2.0)
+    check(
+        "3840x2160 下按 2x 放大",
+        theme.min_size(FakeWin(3840, 2160), 520, 700) == (1040, 1400),
+        str(theme.min_size(FakeWin(3840, 2160), 520, 700)),
+    )
+    theme.set_ui_scale(1.0)
+    check(
+        "屏幕信息取不到时按普通缩放",
+        theme.min_size(object(), 520, 700) == (520, 700),
+        str(theme.min_size(object(), 520, 700)),
+    )
+
     print("\n失败项：", fails if fails else "无")
     return 1 if fails else 0
 

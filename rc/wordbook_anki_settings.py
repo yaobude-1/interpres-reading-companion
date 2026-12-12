@@ -16,7 +16,8 @@ from .anki import (
 )
 from .popup import ACCENT, BG, DIM, FONT_FAMILY, GREEN, MUTED, PANEL, TEXT
 from .theme import BORDER_SOFT, ON_ACCENT, SCROLL_THUMB, SCROLL_TRACK
-from .theme import geometry as theme_geometry, px as theme_px
+from .theme import geometry as theme_geometry
+from .theme import min_size as theme_min_size
 
 
 class WordbookAnkiSettings:
@@ -37,7 +38,7 @@ class WordbookAnkiSettings:
         self.win.title(f"Anki 设置 · {book.get('name') or ''}")
         self.win.configure(bg=BG)
         self.win.geometry(theme_geometry("820x700"))
-        self.win.minsize(theme_px(720), theme_px(560))
+        self.win.minsize(*theme_min_size(self.win, 720, 560))
         self.win.transient(parent)
         self.win.grab_set()
 
