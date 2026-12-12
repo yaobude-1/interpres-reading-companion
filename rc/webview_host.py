@@ -268,13 +268,18 @@ class WebViewHost:
     def _schedule_init(self) -> None:
         try:
             self._init_job = self.frame.after(40, self._poll_init)
-        except tk.TclError:
+        except tk.TclError as exc:
             self._init_job = None
-            self._initializing = False
+            # 定时器排不上就等于初始化死了，必须显式失败，否则界面永远空白。
+            self._init_fail(f"WebView2 初始化定时器失败：{exc}")
 
     def _poll_init(self) -> None:
         self._init_job = None
         if not self._initializing:
+            return
+        if time.time() - self._init_started > 10:
+            # 无论是否在拖动或暂停，都必须能超时收场，否则界面会一直空白。
+            self._init_fail("WebView2 初始化超时（10 秒）")
             return
         if self._left_mouse_down():
             self._schedule_init()
@@ -288,9 +293,6 @@ class WebViewHost:
             self._Application.DoEvents()
         except Exception as exc:  # noqa: BLE001
             log.warning("WebView2 DoEvents 失败: %s", exc)
-        if time.time() - self._init_started > 10:
-            self._init_fail("WebView2 初始化超时（10 秒）")
-            return
         try:
             if self._init_stage == "env":
                 if not self._env_task.IsCompleted:

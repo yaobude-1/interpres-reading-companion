@@ -541,6 +541,14 @@ class PanelDictMixin:
             self._show_dict_simple()
 
     def _show_dict_simple(self) -> None:
+        self._dict_original_gen = getattr(self, "_dict_original_gen", 0) + 1
+        self._cancel_dict_original_watchdog()
+        loading = getattr(self, "_dict_loading", None)
+        if loading is not None:
+            try:
+                loading.place_forget()
+            except tk.TclError:
+                pass
         if getattr(self, "_dict_web_host", None) is not None:
             self._dict_web_host.hide()
         frame = getattr(self, "_dict_web_frame", None)
@@ -678,7 +686,7 @@ class PanelDictMixin:
             except tk.TclError:
                 pass
         frame.pack(fill="both", expand=True, pady=(4, 0))
-        host.show()
+        self._set_dict_original_loading()
         try:
             self.win.update_idletasks()
         except tk.TclError:
@@ -690,6 +698,87 @@ class PanelDictMixin:
             )
         self._style_panel_tabs("")
         self._update_dict_view_buttons()
+        self._dict_original_gen = getattr(self, "_dict_original_gen", 0) + 1
+        gen = self._dict_original_gen
+        self._cancel_dict_original_watchdog()
+        if getattr(host, "active", False):
+            self._show_dict_original_now()
+        else:
+            try:
+                self._dict_original_watchdog = self.win.after(
+                    6000, lambda g=gen: self._on_dict_original_timeout(g)
+                )
+            except tk.TclError:
+                self._dict_original_watchdog = None
+            try:
+                host.ensure_async(lambda ok, g=gen: self._on_dict_original_ready(g, ok))
+            except Exception as exc:  # noqa: BLE001 - 就绪回调失败按超时处理
+                log.debug("面板 WebView 就绪回调失败: %s", exc)
+
+    def _set_dict_original_loading(self) -> None:
+        """就绪前先在原版区域放一句提示，避免只看到一块空白。"""
+        frame = getattr(self, "_dict_web_frame", None)
+        if frame is None:
+            return
+        try:
+            label = getattr(self, "_dict_loading", None)
+            if label is None or not label.winfo_exists():
+                label = tk.Label(
+                    frame,
+                    text="正在加载原版…",
+                    bg=BG,
+                    fg=MUTED,
+                    font=(FONT_FAMILY, 9),
+                )
+                self._dict_loading = label
+            label.place(relx=0.5, rely=0.5, anchor="center")
+        except tk.TclError:
+            pass
+
+    def _cancel_dict_original_watchdog(self) -> None:
+        job = getattr(self, "_dict_original_watchdog", None)
+        if job is not None:
+            try:
+                self.win.after_cancel(job)
+            except tk.TclError:
+                pass
+        self._dict_original_watchdog = None
+
+    def _show_dict_original_now(self) -> None:
+        self._cancel_dict_original_watchdog()
+        if getattr(self, "_dict_view_mode", "simple") != "original":
+            return
+        label = getattr(self, "_dict_loading", None)
+        if label is not None:
+            try:
+                label.place_forget()
+            except tk.TclError:
+                pass
+        host = getattr(self, "_dict_web_host", None)
+        if host is None:
+            return
+        host.show()
+        self._resize_dict_web()
+        host.resize()
+
+    def _on_dict_original_ready(self, gen: int, ok: bool) -> None:
+        if gen != getattr(self, "_dict_original_gen", 0):
+            return
+        if ok:
+            self._show_dict_original_now()
+            return
+        host = getattr(self, "_dict_web_host", None)
+        message = (getattr(host, "error", "") if host is not None else "") or "原版加载失败"
+        self._dict_view_fallback(f"原版不可用，已回退精简：{message}")
+
+    def _on_dict_original_timeout(self, gen: int) -> None:
+        if gen != getattr(self, "_dict_original_gen", 0):
+            return
+        host = getattr(self, "_dict_web_host", None)
+        if host is not None and getattr(host, "active", False):
+            self._show_dict_original_now()
+            return
+        self._dict_view_fallback("原版加载超时，已回退精简")
 
     def _resize_dict_web(self) -> None:
         frame = getattr(self, "_dict_web_frame", None)
@@ -714,6 +803,8 @@ class PanelDictMixin:
             notice.configure(text=message)
 
     def _dispose_dict_webview(self) -> None:
+        self._cancel_dict_original_watchdog()
+        self._dict_loading = None
         host = getattr(self, "_dict_web_host", None)
         if host is not None:
             host.dispose()

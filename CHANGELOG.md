@@ -47,6 +47,10 @@ so the repository history is not the only record of what changed.
 - Pressing Enter no longer re-opens the suggestion list after the lookup: the
   Enter key release scheduled another typing debounce, which rendered the
   suggestions again on top of the result.
+- The original view waits for WebView2 to be ready before showing the page
+  (with a “正在加载原版…” hint meanwhile) and falls back to the compact view
+  with a notice if initialization times out, instead of leaving a blank dark
+  frame. Startup timeouts are now logged even while the window is dragged.
 
 ## 1.0.8 — 2026-11-24
 

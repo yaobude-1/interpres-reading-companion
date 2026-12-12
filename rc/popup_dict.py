@@ -277,6 +277,14 @@ class DictViewMixin:
             self._show_inline_simple()
 
     def _show_inline_simple(self) -> None:
+        self._original_gen = getattr(self, "_original_gen", 0) + 1
+        self._cancel_original_watchdog()
+        loading = getattr(self, "_dict_loading", None)
+        if loading is not None:
+            try:
+                loading.place_forget()
+            except tk.TclError:
+                pass
         host = getattr(self, "_dict_inline_host", None)
         if host is not None:
             host.hide()
@@ -363,13 +371,8 @@ class DictViewMixin:
             except tk.TclError:
                 pass
         frame.pack(fill="x", pady=(4, 0))
-        host.show()
+        self._set_original_loading()
         self._use_inline_scrollbar()
-        try:
-            self.win.update_idletasks()
-        except tk.TclError:
-            pass
-        self._resize_inline_dict()
         self._style_dict_tabs("")
         self._update_dict_view_buttons()
         if getattr(self, "_dict_view_notice", None) is not None:
@@ -379,11 +382,97 @@ class DictViewMixin:
         try:
             self.win.update_idletasks()
             self._place()
+        except tk.TclError:
+            pass
+        self._original_gen = getattr(self, "_original_gen", 0) + 1
+        gen = self._original_gen
+        self._cancel_original_watchdog()
+        if getattr(host, "active", False):
+            # 已经初始化过：直接显示，不用等
+            self._show_original_now()
+        else:
+            try:
+                self._original_watchdog = self.win.after(
+                    6000, lambda g=gen: self._on_original_timeout(g)
+                )
+            except tk.TclError:
+                self._original_watchdog = None
+            try:
+                host.ensure_async(lambda ok, g=gen: self._on_original_ready(g, ok))
+            except Exception as exc:  # noqa: BLE001 - 就绪回调失败按超时处理
+                log.debug("浮窗 WebView 就绪回调失败: %s", exc)
+        try:
             self.win.after_idle(self._resize_inline_dict)
         except tk.TclError:
             pass
 
+    def _set_original_loading(self) -> None:
+        """就绪前先在原版区域放一句提示，避免只看到一块空白。"""
+        frame = getattr(self, "_dict_inline_frame", None)
+        if frame is None:
+            return
+        try:
+            label = getattr(self, "_dict_loading", None)
+            if label is None or not label.winfo_exists():
+                label = tk.Label(
+                    frame,
+                    text="正在加载原版…",
+                    bg=BG,
+                    fg=MUTED,
+                    font=(FONT_FAMILY, 9),
+                )
+                self._dict_loading = label
+            label.place(relx=0.5, rely=0.5, anchor="center")
+        except tk.TclError:
+            pass
+
+    def _cancel_original_watchdog(self) -> None:
+        job = getattr(self, "_original_watchdog", None)
+        if job is not None:
+            try:
+                self.win.after_cancel(job)
+            except tk.TclError:
+                pass
+        self._original_watchdog = None
+
+    def _show_original_now(self) -> None:
+        self._cancel_original_watchdog()
+        if getattr(self, "_dict_view_mode", "simple") != "original":
+            return
+        label = getattr(self, "_dict_loading", None)
+        if label is not None:
+            try:
+                label.place_forget()
+            except tk.TclError:
+                pass
+        host = getattr(self, "_dict_inline_host", None)
+        if host is None:
+            return
+        host.show()
+        self._resize_inline_dict()
+        host.resize()
+
+    def _on_original_ready(self, gen: int, ok: bool) -> None:
+        if gen != getattr(self, "_original_gen", 0):
+            return
+        if ok:
+            self._show_original_now()
+            return
+        host = getattr(self, "_dict_inline_host", None)
+        message = (getattr(host, "error", "") if host is not None else "") or "原版加载失败"
+        self._inline_fallback(f"原版不可用，已回退精简：{message}")
+
+    def _on_original_timeout(self, gen: int) -> None:
+        if gen != getattr(self, "_original_gen", 0):
+            return
+        host = getattr(self, "_dict_inline_host", None)
+        if host is not None and getattr(host, "active", False):
+            self._show_original_now()
+            return
+        self._inline_fallback("原版加载超时，已回退精简")
+
     def _inline_fallback(self, message: str) -> None:
+        self._cancel_original_watchdog()
         self._dict_view_mode = "simple"
         self._show_inline_simple()
         if getattr(self, "_dict_view_notice", None) is not None:
@@ -529,6 +618,8 @@ class DictViewMixin:
             return 0, "", False
 
     def _dispose_inline_dict(self) -> None:
+        self._cancel_original_watchdog()
+        self._dict_loading = None
         self._restore_outer_scrollbar()
         host = getattr(self, "_dict_inline_host", None)
         if host is not None:
