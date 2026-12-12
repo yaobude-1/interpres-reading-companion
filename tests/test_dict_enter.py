@@ -72,6 +72,23 @@ def main() -> int:
     app.root.update()
     check("回车查当前输入", len(calls) == 1, str(calls))
 
+    print("\n[文本没变时不重排建议]")
+    panel.dict_input.delete(0, "end")
+    panel.dict_input.insert(0, "court")
+    panel._on_dict_typing()
+    check("输入变化会排建议", panel._dict_job is not None, str(panel._dict_job))
+    if panel._dict_job is not None:
+        panel.win.after_cancel(panel._dict_job)
+    panel._dict_job = None
+    panel._on_dict_typing()  # 回车 KeyRelease：文本没变
+    check("文本没变不重排", panel._dict_job is None, str(panel._dict_job))
+    panel.dict_input.insert("end", "s")
+    panel._on_dict_typing()
+    check("文本变化会重排", panel._dict_job is not None, str(panel._dict_job))
+    if panel._dict_job is not None:
+        panel.win.after_cancel(panel._dict_job)
+        panel._dict_job = None
+
     app.shutdown()
     shutil.rmtree(data, ignore_errors=True)
     print("\n失败项：", fails if fails else "无")

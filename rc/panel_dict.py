@@ -36,6 +36,12 @@ def _dict_raw_candidates(entry: dict, query: str) -> list[str]:
 
 class PanelDictMixin:
     def _on_dict_typing(self, _event=None) -> None:
+        # 回车/方向键等不改变文本，不要再排一次建议刷新：否则查词后
+        # 下拉列表会在几百毫秒后又冒出来，盖住刚出来的结果。
+        text = self.dict_input.get()
+        if text == getattr(self, "_last_dict_text", None):
+            return
+        self._last_dict_text = text
         if self._dict_job is not None:
             try:
                 self.win.after_cancel(self._dict_job)
@@ -341,10 +347,12 @@ class PanelDictMixin:
             return
         self.dict_input.delete(0, "end")
         self.dict_input.insert(0, word)
+        self._last_dict_text = word
         self._lookup_dict(record=True)
 
     def _dict_typed(self) -> None:
         """输入停顿后只刷新下拉建议；卡片等回车/点选再渲染，避免抖。"""
+        self._dict_job = None
         self._update_suggestions()
 
     def _render_dict(self, entry: dict, word: str, alternatives=None) -> None:
