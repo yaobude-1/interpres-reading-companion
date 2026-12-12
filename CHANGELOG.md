@@ -51,6 +51,11 @@ so the repository history is not the only record of what changed.
   (with a “正在加载原版…” hint meanwhile) and falls back to the compact view
   with a notice if initialization times out, instead of leaving a blank dark
   frame. Startup timeouts are now logged even while the window is dragged.
+- Clicking the popup headword to edit it twice (edit, exit, edit again) now
+  focuses the field again: after the original page has keyboard focus, plain
+  `focus_set()` is ignored, so the edit field is focused forcibly. Esc/Enter in
+  the field now only end editing instead of also closing the popup or firing
+  the popup’s Enter shortcut.
 
 ## 1.0.8 — 2026-11-24
 

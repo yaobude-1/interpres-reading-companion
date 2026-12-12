@@ -964,13 +964,30 @@ class DictViewMixin:
         self.footer.configure(text="Esc 关闭")
         self._reveal()
 
+    def _focus_dict_entry(self, entry) -> None:
+        """强制把键盘焦点交给词头输入框。
+
+        原版页面是原生子窗口，它拿到系统焦点后 Tk 会认为本应用没有输入焦点，
+        普通 focus_set 以及点击 Entry 时的非强制 focus 都会被忽略。
+        """
+        if getattr(self, "_dict_entry", None) is not entry:
+            return
+        try:
+            self.win.focus_force()
+        except tk.TclError:  # 控件可能已销毁，刻意忽略
+            pass
+        try:
+            entry.focus_force()
+        except tk.TclError:  # 控件可能已销毁，刻意忽略
+            pass
+
     def _edit_dict_word(self) -> None:
         """把词头原地变成输入框，改完回车重新查。"""
         existing = getattr(self, "_dict_entry", None)
         if existing is not None:
             try:
                 if existing.winfo_exists():
-                    existing.focus_set()
+                    self._focus_dict_entry(existing)
                     return
             except tk.TclError:  # 控件可能已销毁，刻意忽略
                 pass
@@ -1003,9 +1020,19 @@ class DictViewMixin:
                 entry.pack(side="left", padx=(0, 6))
             self._dict_entry = entry
             label.pack_forget()
-            entry.focus_set()
+            try:
+                # 先让输入框真正映射出来，否则 focus_force 会被窗口映射过程覆盖
+                self.win.update_idletasks()
+            except tk.TclError:
+                pass
+            self._focus_dict_entry(entry)
             entry.select_range(0, "end")
             entry.icursor("end")
+            # 原版页面的 WinForms 泵可能在下一拍把焦点抢回 WebView2，补一次
+            try:
+                entry.after(80, lambda e=entry: self._focus_dict_entry(e))
+            except tk.TclError:
+                pass
 
             def restore() -> None:
                 self._dict_editing = False
@@ -1026,18 +1053,49 @@ class DictViewMixin:
                 except tk.TclError:  # 控件可能已销毁，刻意忽略
                     pass
 
-            def commit(_event=None) -> None:
+            def commit(_event=None):
                 text = entry.get().strip()
                 restore()
                 if text and text != self._dict_word:
                     self._dict_jump(text)
+                # 别再冒泡到弹窗的 Enter（收藏）/Esc（关闭）绑定
+                return "break"
 
-            def cancel(_event=None) -> None:
+            def cancel(_event=None):
                 restore()
+                return "break"
+
+            def on_focus_out(_event=None) -> None:
+                # 刚创建时窗口映射/激活会短暂把焦点交给 toplevel，不能立刻销毁；
+                # 稍后确认焦点确实离开了这个弹窗（比如点了别的窗口）再收起。
+                def check() -> None:
+                    try:
+                        focused = self.win.focus_get()
+                    except tk.TclError:
+                        focused = None
+                    if focused is entry:
+                        return
+                    if focused is not None:
+                        try:
+                            if focused.winfo_toplevel() is self.win:
+                                return
+                        except tk.TclError:
+                            pass
+                    cancel()
+
+                try:
+                    entry.after(150, check)
+                except tk.TclError:
+                    cancel()
 
             entry.bind("<Return>", commit)
             entry.bind("<Escape>", cancel)
-            entry.bind("<FocusOut>", cancel)
+            entry.bind("<FocusOut>", on_focus_out)
+            entry.bind(
+                "<Button-1>",
+                lambda _e, w=entry: w.focus_force(),
+                add="+",
+            )
         except Exception:
             self._dict_editing = False
 
