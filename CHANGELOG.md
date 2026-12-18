@@ -13,6 +13,10 @@ so the repository history is not the only record of what changed.
   can override the system scale; a restart applies it.
 - Crash capture: a fatal interpreter error now writes the Python traceback and
   the fatal message to `~/.reading-companion/crash.log`.
+- Pronunciation prefetch: when a dictionary card or panel entry appears, the
+  online (Edge) voice is synthesized in the background, so tapping 🔊 plays
+  immediately from cache. A prefetch and a click share one request, and words
+  whose dictionary already provides audio are not prefetched.
 
 ### Changed
 - The dictionary search box loses keyboard focus when you click elsewhere or

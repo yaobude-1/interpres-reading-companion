@@ -56,6 +56,8 @@ class TTS:
         self._script = _SCRIPT_SRC
         self._lock = threading.Lock()
         self._synth_lock = threading.Lock()
+        self._inflight: dict[str, threading.Event] = {}
+        self._inflight_lock = threading.Lock()
         self._voices: list[dict] | None = None
         self._last: Path | None = None
 
@@ -220,11 +222,69 @@ class TTS:
         out = self.cache_dir / f"{key}.mp3"
         if out.exists() and out.stat().st_size > 1024:
             return out
-        used = tts_edge.synthesize(
-            text, voice, lang, out, cache_file=self.cache_dir / "edge_voices.json"
-        )
+        # 同一个词只联网合成一次：预合成在跑时，点击发音等它落盘即可。
+        while True:
+            with self._inflight_lock:
+                event = self._inflight.get(key)
+                if event is None:
+                    event = threading.Event()
+                    self._inflight[key] = event
+                    break
+            event.wait(90)
+            if out.exists() and out.stat().st_size > 1024:
+                return out
+            # 合成者失败或超时，轮到自己再试一次。
+        part = out.with_name(out.name + ".part")
+        try:
+            used = tts_edge.synthesize(
+                text, voice, lang, part, cache_file=self.cache_dir / "edge_voices.json"
+            )
+            if not part.exists() or part.stat().st_size <= 1024:
+                raise RuntimeError("Edge TTS 没有返回音频")
+            part.replace(out)
+        finally:
+            try:
+                if part.exists():
+                    part.unlink()
+            except OSError as exc:  # noqa: BLE001 - 临时文件删不掉无影响
+                log.debug("删除未完成的音频失败: %s", exc)
+            with self._inflight_lock:
+                if self._inflight.get(key) is event:
+                    self._inflight.pop(key, None)
+            event.set()
         log.info("Edge TTS 合成完成 voice=%s size=%s", used, out.stat().st_size)
         return out
+
+    def prefetch(self, text: str, lang: str) -> bool:
+        """提前合成在线音频（Edge），点发音时直接命中缓存。"""
+        text = (text or "").strip()
+        if not text or self.engine_for(lang) != "edge":
+            return False
+        voice = self._configured_voice(lang)
+        key = hashlib.sha1(f"edge\x00{voice}\x00{text}".encode("utf-8")).hexdigest()
+        out = self.cache_dir / f"{key}.mp3"
+        if out.exists() and out.stat().st_size > 1024:
+            return False
+        with self._inflight_lock:
+            if key in self._inflight:
+                return False
+        try:
+            threading.Thread(
+                target=self._prefetch_worker,
+                args=(text, voice, lang),
+                daemon=True,
+                name="tts-prefetch",
+            ).start()
+        except RuntimeError as exc:  # 线程起不来时不影响手动发音
+            log.debug("启动预合成线程失败: %s", exc)
+            return False
+        return True
+
+    def _prefetch_worker(self, text: str, voice: str, lang: str) -> None:
+        try:
+            self._edge_synthesize(text, voice, lang)
+        except Exception as exc:  # noqa: BLE001 - 预合成失败不影响手动发音
+            log.debug("预合成在线音频失败 lang=%r: %s", lang, exc)
 
     def _command_synthesize(self, text: str, lang: str) -> Path:
         entry = self.config.language(lang)

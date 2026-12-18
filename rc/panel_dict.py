@@ -484,6 +484,21 @@ class PanelDictMixin:
         # 释义控件按需构建：默认「原版」视图下不建这几百个 Tk 控件。
         self._dict_simple_built = False
         self._apply_dict_view_mode()
+        self._prefetch_dict_audio(entry, word)
+
+    def _prefetch_dict_audio(self, entry: dict, word: str) -> None:
+        """词条出现时预合成在线发音，点 🔊 时直接用缓存。"""
+        prefetch = self.cb.get("speak_prefetch")
+        if prefetch is None:
+            return
+        text = (word or "").strip()
+        lang = str(entry.get("lang") or "").strip()
+        if not text or not lang:
+            return
+        try:
+            prefetch(text, lang, entry.get("audio_key") or "", entry.get("dict_id") or "")
+        except Exception as exc:  # noqa: BLE001 - 预合成失败不影响查词
+            log.debug("面板预合成发音失败: %s", exc)
 
 
     # ------------------------------------------------------------ 原版 / 精简

@@ -40,16 +40,16 @@ def main() -> int:
 
     app = Application(cfg, enable_hotkeys=False)
     calls: list[str] = []
-    app.service.play_dictionary_audio = lambda lang, key: (calls.append("dict"), True)[1]
+    app.service.play_dictionary_audio = lambda *_a: (calls.append("dict"), True)[1]
     app.service.speak = lambda text, lang: calls.append("tts")
 
     def speak(mode: str, audio_key: str = "hwd/x.mp3", dict_ok: bool = True) -> list[str]:
         calls.clear()
         app.config.data["audio_source"] = mode
         if not dict_ok:
-            app.service.play_dictionary_audio = lambda lang, key: (calls.append("dict"), False)[1]
+            app.service.play_dictionary_audio = lambda *_a: (calls.append("dict"), False)[1]
         else:
-            app.service.play_dictionary_audio = lambda lang, key: (calls.append("dict"), True)[1]
+            app.service.play_dictionary_audio = lambda *_a: (calls.append("dict"), True)[1]
         app.speak("ephemeral", "en", audio_key)
         time.sleep(0.25)
         app.root.update()

@@ -62,6 +62,33 @@ class MediaMixin:
 
         threading.Thread(target=worker, daemon=True).start()
 
+    def prefetch_speak(self, text: str, lang: str, audio_key: str = "", dict_id: str = "") -> None:
+        """词条出现时提前合成在线发音（Edge），点🔊时直接命中缓存。"""
+        source = str(self.config.get("audio_source", "dict_first"))
+        if source == "dict_only":
+            return
+        text = (text or "").strip()
+        lang = (lang or "").strip()
+        if not text or not lang:
+            return
+
+        def worker() -> None:
+            try:
+                if source != "tts" and audio_key:
+                    dicts = self.service.dicts
+                    data = (
+                        dicts.audio_by_id(dict_id, audio_key)
+                        if dict_id
+                        else dicts.audio(lang, audio_key)
+                    )
+                    if data:
+                        return  # 点 🔊 会直接播词典自带音频，不用合成
+                self.service.tts.prefetch(text, lang)
+            except Exception as exc:  # noqa: BLE001 - 预合成失败不影响查词
+                log.debug("预合成发音失败 lang=%r: %s", lang, exc)
+
+        threading.Thread(target=worker, daemon=True, name="speak-prefetch").start()
+
     def lock_term(self, book: str, source: str, lang: str) -> None:
         dialog = tk.Toplevel(self.root)
         dialog.title("加入术语表")
