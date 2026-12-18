@@ -1,6 +1,7 @@
 """MDX/MDD 词典读取（纯标准库）。
 
-支持的布局（MDX 2.0，未加密）：
+支持的布局（MDX 2.0；Encrypted=2 的关键词索引加密可解开，关键词头需要注册码的
+Encrypted 低位仍不支持；MDX 1.2 未加密）：
 
     header:      size(4) + UTF-16LE 属性文本(size 字节) + checksum(4)
     key header:  num_key_blocks(8) + num_entries(8) + info_decomp(8)
@@ -48,6 +49,105 @@ def _parse_header(raw: bytes) -> dict:
     return dict(re.findall(r'(\w+)\s*=\s*"([^"]*)"', text))
 
 
+# --------------------------------------------------------------- RIPEMD-128
+# MDX 2.0 的关键词索引加密（Encrypted 高位）用 RIPEMD-128 派生密钥；标准库没有
+# 这个算法，这里放一份纯 Python 实现（与 GoldenDict 一致，见 MDX 格式说明）。
+_RMD_RL = (
+    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15,
+    7, 4, 13, 1, 10, 6, 15, 3, 12, 0, 9, 5, 2, 14, 11, 8,
+    3, 10, 14, 4, 9, 15, 8, 1, 2, 7, 0, 6, 13, 11, 5, 12,
+    1, 9, 11, 10, 0, 8, 12, 4, 13, 3, 7, 15, 14, 5, 6, 2,
+)
+_RMD_SL = (
+    11, 14, 15, 12, 5, 8, 7, 9, 11, 13, 14, 15, 6, 7, 9, 8,
+    7, 6, 8, 13, 11, 9, 7, 15, 7, 12, 15, 9, 11, 7, 13, 12,
+    11, 13, 6, 7, 14, 9, 13, 15, 14, 8, 13, 6, 5, 12, 7, 5,
+    11, 12, 14, 15, 14, 15, 9, 8, 9, 14, 5, 6, 8, 6, 5, 12,
+)
+_RMD_RR = (
+    5, 14, 7, 0, 9, 2, 11, 4, 13, 6, 15, 8, 1, 10, 3, 12,
+    6, 11, 3, 7, 0, 13, 5, 10, 14, 15, 8, 12, 4, 9, 1, 2,
+    15, 5, 1, 3, 7, 14, 6, 9, 11, 8, 12, 2, 10, 0, 4, 13,
+    8, 6, 4, 1, 3, 11, 15, 0, 5, 12, 2, 13, 9, 7, 10, 14,
+)
+_RMD_SR = (
+    8, 9, 9, 11, 13, 15, 15, 5, 7, 7, 8, 11, 14, 14, 12, 6,
+    9, 13, 15, 7, 12, 8, 9, 11, 7, 7, 12, 7, 6, 15, 13, 11,
+    9, 7, 15, 11, 8, 6, 6, 14, 12, 13, 5, 14, 13, 13, 7, 5,
+    15, 5, 8, 11, 14, 14, 6, 14, 6, 9, 12, 9, 12, 5, 15, 8,
+)
+_RMD_K = (0, 0x5A827999, 0x6ED9EBA1, 0x8F1BBCDC)
+_RMD_KP = (0x50A28BE6, 0x5C4DD124, 0x6D703EF3, 0)
+
+
+def _rol32(value: int, bits: int) -> int:
+    return ((value << bits) | (value >> (32 - bits))) & 0xFFFFFFFF
+
+
+def _rmd_f0(x: int, y: int, z: int) -> int:
+    return x ^ y ^ z
+
+
+def _rmd_f1(x: int, y: int, z: int) -> int:
+    return (x & y) | (z & ~x)
+
+
+def _rmd_f2(x: int, y: int, z: int) -> int:
+    return (x | ~y) ^ z
+
+
+def _rmd_f3(x: int, y: int, z: int) -> int:
+    return (x & z) | (y & ~z)
+
+
+_RMD_F = (_rmd_f0, _rmd_f1, _rmd_f2, _rmd_f3)
+
+
+def _ripemd128(data: bytes) -> bytes:
+    h0, h1, h2, h3 = 0x67452301, 0xEFCDAB89, 0x98BADCFE, 0x10325476
+    message = bytearray(data)
+    bit_len = len(message) * 8
+    message.append(0x80)
+    while len(message) % 64 != 56:
+        message.append(0)
+    message += struct.pack("<Q", bit_len)
+    for offset in range(0, len(message), 64):
+        x = struct.unpack("<16I", message[offset : offset + 64])
+        a, b, c, d = h0, h1, h2, h3
+        ap, bp, cp, dp = h0, h1, h2, h3
+        for j in range(64):
+            t = _rol32(
+                (a + _RMD_F[j // 16](b, c, d) + x[_RMD_RL[j]] + _RMD_K[j // 16])
+                & 0xFFFFFFFF,
+                _RMD_SL[j],
+            )
+            a, b, c, d = d, t, b, c
+            t = _rol32(
+                (ap + _RMD_F[3 - j // 16](bp, cp, dp) + x[_RMD_RR[j]] + _RMD_KP[j // 16])
+                & 0xFFFFFFFF,
+                _RMD_SR[j],
+            )
+            ap, bp, cp, dp = dp, t, bp, cp
+        t = (h1 + c + dp) & 0xFFFFFFFF
+        h1 = (h2 + d + ap) & 0xFFFFFFFF
+        h2 = (h3 + a + bp) & 0xFFFFFFFF
+        h3 = (h0 + b + cp) & 0xFFFFFFFF
+        h0 = t
+    return struct.pack("<4I", h0, h1, h2, h3)
+
+
+def _decrypt_key_index(checksum: bytes, data: bytes) -> bytes:
+    """解开 MDX 2.0 加密的 keyword index（Encrypted 高位，不需要注册码）。"""
+    key = _ripemd128(checksum + b"\x95\x36\x00\x00")
+    out = bytearray(data)
+    prev = 0x36
+    for i, byte in enumerate(out):
+        swapped = ((byte >> 4) | (byte << 4)) & 0xFF
+        out[i] = swapped ^ prev ^ (i & 0xFF) ^ key[i % 16]
+        prev = byte
+    return bytes(out)
+
+
 class MDX:
     def __init__(self, path: str | Path) -> None:
         self.path = Path(path)
@@ -63,12 +163,25 @@ class MDX:
         else:
             self.encoding = "UTF-8"
         self._unit = 2 if "UTF-16" in self.encoding else 1
-        self.encrypted = str(self.attrs.get("Encrypted", "0")).lower()
+        self.encrypted = str(self.attrs.get("Encrypted", "0")).strip().lower()
+        if self.encrypted in ("yes", "true"):
+            self._enc_bits = 1
+        elif self.encrypted in ("no", "false", ""):
+            self._enc_bits = 0
+        else:
+            try:
+                self._enc_bits = int(self.encrypted, 10)
+            except ValueError:
+                self._enc_bits = 0
         version = self.attrs.get("GeneratedByEngineVersion") or ""
-        if self.encrypted in ("2", "3", "yes"):
-            raise MDXError("这本词典带加密锁（Encrypted=2），需要注册码，暂不支持")
-        if self.encrypted in ("1",):
-            raise MDXError("这本词典加密了记录块（Encrypted=1），暂不支持")
+        if self._enc_bits & 1:
+            # 低位：关键词头用 Salsa20/8 加密，密钥来自注册码，暂不支持；
+            # 高位（Encrypted=2）只加密关键词索引，密钥由文件自身派生，
+            # 与 GoldenDict 一样可以直接解开。
+            raise MDXError(
+                f"这本词典的关键词头带密码锁（Encrypted={self.encrypted}），"
+                "需要注册码，暂不支持"
+            )
         try:
             self._version_number = float(version or "2.0")
         except ValueError:
@@ -105,6 +218,8 @@ class MDX:
         f = self._fh
         f.seek(self._meta_at)
         if self._legacy:
+            if self._enc_bits & 2:
+                raise MDXError("加密的 MDX 1.2 词条索引暂不支持")
             (
                 self.num_key_blocks,
                 self.num_entries,
@@ -145,6 +260,8 @@ class MDX:
         if prefix[:4] != b"\x02\x00\x00\x00":
             raise MDXError("词条索引格式不认识（压缩类型不是 zlib）")
         raw = f.read(info_comp - 8)
+        if self._enc_bits & 2:
+            raw = _decrypt_key_index(prefix[4:8], raw)
         info = zlib.decompress(raw)
         if len(info) != info_decomp:
             raise MDXError("词条索引长度不符")

@@ -17,6 +17,13 @@ so the repository history is not the only record of what changed.
   online (Edge) voice is synthesized in the background, so tapping 🔊 plays
   immediately from cache. A prefetch and a click share one request, and words
   whose dictionary already provides audio are not prefetched.
+- MDX dictionaries whose keyword index is encrypted (Encrypted=2, the common
+  form) now load without a registration code: the index is decrypted with the
+  key derived from the file's own checksum, the same scheme GoldenDict uses.
+  Dictionaries that need a registration code for the keyword header
+  (Encrypted=1 or 3) are still rejected with a clear message.
+- Collins French-English entries (`cB-def` HTML) are now parsed into senses,
+  examples and headword audio instead of being shown as one block of text.
 
 ### Changed
 - The dictionary search box loses keyboard focus when you click elsewhere or

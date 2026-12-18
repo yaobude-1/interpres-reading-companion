@@ -21,7 +21,7 @@ from dataclasses import dataclass, field
 from html import unescape
 from pathlib import Path
 
-from .htmldom import parse
+from .htmldom import Node, parse
 from .mdx import MDD, MDX, MDXError, html_to_text
 
 log = logging.getLogger("rc")
@@ -191,6 +191,8 @@ class Dictionary:
         try:
             if "ohd-entry" in html:
                 self._parse_oxford_hachette(entry, html)
+            elif "cB-def" in html and "h2_entry" in html:
+                self._parse_collins(entry, html)
             elif 'class="def"' in html or 'class="defcn"' in html:
                 self._parse_ldoce(entry, html)
             else:
@@ -359,6 +361,143 @@ class Dictionary:
                     entry.senses.append(sense)
             if pos and not entry.pos:
                 entry.pos = pos
+        if first_pos:
+            entry.pos = first_pos
+
+    # ----------------------------------------------------------- 柯林斯法英
+    @staticmethod
+    def _collins_example(node: Node) -> tuple[str, str]:
+        """Collins 的 cit.type-example：直接子节点里找法语原句和英语翻译。"""
+        source = target = ""
+        for child in node.children:
+            if isinstance(child, str):
+                continue
+            classes = (child.attrs.get("class") or "").split()
+            if child.tag != "span":
+                continue
+            if "cit" in classes and "type-translation" in classes:
+                target = target or child.clean_text()
+            elif "quote" in classes:
+                source = source or child.clean_text()
+        return source, target
+
+    @classmethod
+    def _collins_sense(cls, node: Node, pos: str) -> Sense | None:
+        labels: list[str] = []
+        translations: list[str] = []
+        example = example_cn = ""
+        containers = [node]
+        parent = node.parent
+        while parent is not None and "sense" in (parent.attrs.get("class") or "").split():
+            containers.insert(0, parent)
+            parent = parent.parent
+        for container in containers:
+            for child in container.children:
+                if isinstance(child, str):
+                    continue
+                classes = (child.attrs.get("class") or "").split()
+                if child.tag == "span" and ("lbl" in classes or "gramGrp" in classes):
+                    text = child.clean_text()
+                    if text and text not in labels:
+                        labels.append(text)
+                elif (
+                    child.tag == "span"
+                    and "cit" in classes
+                    and "type-translation" in classes
+                ):
+                    text = child.clean_text()
+                    if text and text not in translations:
+                        translations.append(text)
+                elif (
+                    child.tag == "div"
+                    and "cit" in classes
+                    and "type-example" in classes
+                    and not example
+                ):
+                    source, target = cls._collins_example(child)
+                    example = example or source
+                    example_cn = example_cn or target
+        if not translations:
+            return None
+        prefix = " ".join(labels)
+        body = " / ".join(translations)
+        return Sense(
+            definition=f"{prefix} {body}".strip(),
+            example=example,
+            example_cn=example_cn,
+            pos=pos,
+        )
+
+    @classmethod
+    def _collins_phrase(cls, node: Node, pos: str) -> Sense | None:
+        form_node = node.find("span", cls="form")
+        form = form_node.clean_text() if form_node is not None else ""
+        labels: list[str] = []
+        translations: list[str] = []
+        example = example_cn = ""
+        for child in node.children:
+            if isinstance(child, str):
+                continue
+            classes = (child.attrs.get("class") or "").split()
+            if child.tag == "span" and "lbl" in classes:
+                text = child.clean_text()
+                if text and text not in labels:
+                    labels.append(text)
+            elif (
+                child.tag == "span"
+                and "cit" in classes
+                and "type-translation" in classes
+            ):
+                text = child.clean_text()
+                if text and text not in translations:
+                    translations.append(text)
+            elif child.tag == "div" and "type-example" in classes and not example:
+                source, target = cls._collins_example(child)
+                example = example or source
+                example_cn = example_cn or target
+        if not translations:
+            return None
+        pieces = [part for part in [form, *labels] if part]
+        head = " ".join(pieces)
+        body = " / ".join(translations)
+        definition = f"{head} — {body}" if head else body
+        return Sense(
+            definition=definition,
+            example=example,
+            example_cn=example_cn,
+            pos=pos,
+        )
+
+    def _parse_collins(self, entry: DictEntry, html: str) -> None:
+        root = parse(html)
+        block = root.find("div", cls="cB-def")
+        if block is None:
+            return
+        node = block.find("h2", cls="h2_entry")
+        if node is not None:
+            entry.word = node.clean_text() or entry.word
+        node = block.find("span", cls="pron")
+        if node is not None:
+            entry.phonetic = node.clean_text().strip("[] ")
+        entry.audio_keys = re.findall(r'sound://([^"\'\\]+?\.mp3)', html)[:4]
+
+        content = block.find("div", cls="content")
+        if content is None:
+            return
+        first_pos = ""
+        for hom in content.find_all("div", cls="hom"):
+            pos_node = hom.find("span", cls="pos")
+            pos = pos_node.clean_text() if pos_node is not None else ""
+            if pos and not first_pos:
+                first_pos = pos
+            for sense_node in hom.find_all("div", cls="sense"):
+                sense = self._collins_sense(sense_node, pos or entry.pos)
+                if sense is not None:
+                    entry.senses.append(sense)
+            for phrase_node in hom.find_all("div", cls="re"):
+                sense = self._collins_phrase(phrase_node, pos or entry.pos)
+                if sense is not None:
+                    entry.senses.append(sense)
         if first_pos:
             entry.pos = first_pos
 

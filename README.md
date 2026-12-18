@@ -12,7 +12,7 @@ English | [中文说明](docs/README.zh-CN.md)
 
 - **Screenshot OCR** — press `Ctrl+Alt+T`, drag over text in an image or scanned PDF, and the recognized text goes through the same dictionary/translation path. Uses the local Windows OCR engine; screenshots are not uploaded.
 - **Clipboard lookup & translation** — copy text in a reader (`Ctrl+C` or right-click **Copy**) and Interpres decides between a local dictionary lookup and an AI translation. No floating selection button. Works in Chrome, Edge, Firefox, Calibre, SumatraPDF, Acrobat, Okular and Thorium; the reading-app whitelist and automatic trigger can be changed or switched off in Settings.
-- **Local dictionaries** — MDX/MDD, unencrypted MDX 1.2, StarDict, DSL, Dictd and XDXF. Add several dictionaries per language, order them, mark a default, mute individual dictionaries or a whole group, and switch sources from the result bar. Lookup is offline; the AI only fills context the dictionary cannot.
+- **Local dictionaries** — MDX/MDD (MDX 2.0, including Encrypted=2 keyword-index encryption; MDX 1.2), StarDict, DSL, Dictd and XDXF. Add several dictionaries per language, order them, mark a default, mute individual dictionaries or a whole group, and switch sources from the result bar. Lookup is offline; the AI only fills context the dictionary cannot.
 - **AI chat with context** — ask questions about a phrase or the current book; paste the paragraph manually to give the model context.
 - **Lookup history** — the clock icon in the Query tab keeps recent lookups with source preference, stars, language/book filters, stats and a configurable retention limit.
 - **Per-language vocabulary books** — words are grouped by language, and you can create your own word books (e.g. “English · IELTS”). Each book maps to its own Anki deck.
@@ -133,14 +133,14 @@ are left untouched, and the dialog warns first.
 
 The app does not ship dictionaries. Put dictionary files anywhere and add them in **Settings → Language & audio → Dictionary settings…**. Supported formats:
 
-- MDX/MDD 2.0
+- MDX/MDD 2.0 (including Encrypted=2 keyword-index encryption, no password needed)
 - unencrypted MDX 1.2 (zlib and LZO blocks)
 - StarDict (`.ifo` / `.idx` / `.dict[.dz]`; `.dict.dz` uses random-access chunks)
 - DSL (`.dsl`, `.dsl.dz`)
 - Dictd (`.index`)
 - XDXF (`.xdxf`, `.xdxf.dz`)
 
-Encrypted MDX files are not supported. A language can contain several dictionaries; the result bar lists every hit, and **Settings → Language & audio → Dictionary settings… → Groups** controls order, default, per-dictionary panel/popup visibility and whole-group mute. The Anki definition dictionary can be chosen separately per language.
+MDX files whose keyword header is locked with a registration code (Encrypted=1 or 3) are not supported. The common Encrypted=2 form, where only the keyword index is encrypted with a key derived from the file itself (the same scheme GoldenDict uses), is read without a password. A language can contain several dictionaries; the result bar lists every hit, and **Settings → Language & audio → Dictionary settings… → Groups** controls order, default, per-dictionary panel/popup visibility and whole-group mute. The Anki definition dictionary can be chosen separately per language.
 
 MDX/MDD, StarDict and DSL dictionaries build their `.rcidx` index cache under `%USERPROFILE%\.reading-companion\dict-index` (falling back to `%LOCALAPPDATA%\Interpres\dict-index`); the first fuzzy search also builds a `.rcfuzzy` cache there. These are implementation caches, not dictionary files: they are safe to delete, and are rebuilt from the dictionary and invalidated when its size or modification time changes. Importing dictionaries starts this indexing in the background and shows progress in the dictionary settings window; opening that window also indexes dictionaries imported by older versions when their cache is missing.
 
@@ -319,8 +319,8 @@ rc/i18n.py                zh/en display-layer translation
 - Clipboard lookup only monitors the reading-app whitelist by default; copying from other apps does nothing. It can be disabled entirely in settings.
 - Screenshot OCR uses the Windows OCR language packs and currently captures the primary monitor region; recognition of handwriting, vertical text and very small/low-contrast text is imperfect.
 - The original dictionary layout needs the WebView2 Runtime; without it, the compact dictionary view still works.
-- Encrypted MDX files are not supported (unencrypted MDX 2.0 and 1.2 are).
-- French parsing covers the refined Oxford-Hachette layout; other dictionaries may still need a manual profile or a plain-text fallback.
+- MDX files whose keyword header needs a registration code (Encrypted=1 or 3) are not supported; Encrypted=2 dictionaries (keyword index encrypted, no password), plain MDX 2.0 and MDX 1.2 are read.
+- French parsing covers the refined Oxford-Hachette layout and Collins French-English; other dictionaries may still need a manual profile or a plain-text fallback.
 - The API key is encrypted with Windows DPAPI, so copying `config.json` to another machine or Windows user means the key has to be entered again (bookmarks and history copy fine).
 - Latin has no native TTS voice; the app falls back to Italian (Edge) or French (SAPI).
 - Edge TTS is an unofficial Microsoft endpoint and may change without notice.
